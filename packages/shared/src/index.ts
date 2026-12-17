@@ -1,0 +1,14 @@
+import { z } from 'zod';
+
+export const HealthSchema = z.object({
+  status: z.literal('ok'),
+  service: z.string(),
+  time: z.string(),
+});
+export type Health = z.infer<typeof HealthSchema>;
+
+export const PING_QUEUE = 'ping';
+export const PingJobSchema = z.object({ message: z.string().default('ping') });
+export type PingJob = z.infer<typeof PingJobSchema>;
+
+export * from './auth';

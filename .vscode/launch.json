@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug api",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/api",
+      "runtimeExecutable": "${workspaceFolder}/.data/bin/pnpm.cmd",
+      "runtimeArgs": ["nest", "start", "--debug", "--watch"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug worker",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/worker",
+      "runtimeExecutable": "${workspaceFolder}/.data/bin/pnpm.cmd",
+      "runtimeArgs": ["nest", "start", "--debug", "--watch"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug web (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/apps/web/src"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "jobmatch",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @jobmatch/shared build && pnpm -r --parallel --filter ./apps/* --filter @jobmatch/shared dev",
+    "build": "pnpm --filter @jobmatch/shared build && pnpm -r --filter \"!@jobmatch/shared\" build",
+    "test": "pnpm -r --if-present test",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

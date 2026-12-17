@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev all",
+      "type": "shell",
+      "command": "powershell -File scripts/dev.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "docker up",
+      "type": "shell",
+      "command": "docker compose -f infra/docker/docker-compose.yml up -d",
+      "problemMatcher": []
+    },
+    {
+      "label": "docker down",
+      "type": "shell",
+      "command": "docker compose -f infra/docker/docker-compose.yml down",
+      "problemMatcher": []
+    },
+    {
+      "label": "test",
+      "type": "shell",
+      "command": "${workspaceFolder}/.data/bin/pnpm.cmd test",
+      "problemMatcher": []
+    }
+  ]
+}

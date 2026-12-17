@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+# bullmq declares ioredis only as an optional peer; without this pnpm can
+# install a second bullmq copy that cannot require ioredis.
+packageExtensions:
+  bullmq:
+    dependencies:
+      ioredis: ^6.2.0
+
+# Dependency build scripts (pnpm blocks them unless listed here).
+allowBuilds:
+  msgpackr-extract: true
+  '@parcel/watcher': true
+  '@scarf/scarf': false
+
+# Store inside the repo folder (git-ignored), relative so it also works in CI.
+storeDir: .data/pnpm-store

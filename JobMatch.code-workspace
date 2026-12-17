@@ -1,0 +1,12 @@
+{
+  "folders": [
+    { "name": "web", "path": "apps/web" },
+    { "name": "api", "path": "apps/api" },
+    { "name": "worker", "path": "apps/worker" },
+    { "name": "shared", "path": "packages/shared" },
+    { "name": "infra", "path": "infra" },
+    { "name": "docs", "path": "docs" },
+    { "name": "root", "path": "." },
+  ],
+  "settings": {},
+}
