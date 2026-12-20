@@ -2,12 +2,28 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
-import { PING_QUEUE, RESUME_QUEUE } from '@jobmatch/shared';
+import Redis from 'ioredis';
+import { ENRICH_QUEUE, JOBS_QUEUE, PING_QUEUE, RESUME_QUEUE } from '@jobmatch/shared';
 import { PingProcessor } from './ping.processor';
 import { AI_PROVIDER } from './ai/ai-provider';
 import { OllamaProvider } from './ai/ollama.provider';
 import { Resume, ResumeSchema } from './resume/resume.model';
 import { ResumeParseProcessor } from './resume/resume-parse.processor';
+import { CompanyEntity, CompanyEntitySchema } from './jobs/models/company.model';
+import { JobEntity, JobEntitySchema } from './jobs/models/job.model';
+import { SourceRunEntity, SourceRunEntitySchema } from './jobs/models/source-run.model';
+import { UserView, UserViewSchema } from './jobs/models/user.model';
+import { DEFAULT_USER_AGENT, HttpClient } from './jobs/http/http-client';
+import { RedisCache } from './jobs/http/redis-cache';
+import { IngestService } from './jobs/ingest.service';
+import { SourceRunner } from './jobs/source-runner.service';
+import { IngestScheduler, JobsProcessor } from './jobs/jobs.processor';
+import { EnrichProcessor } from './jobs/enrich.processor';
+
+const redisConnection = (cfg: ConfigService) => ({
+  host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
+  port: Number(cfg.get('REDIS_PORT', 6379)),
+});
 
 @Module({
   imports: [
@@ -20,22 +36,43 @@ import { ResumeParseProcessor } from './resume/resume-parse.processor';
         serverSelectionTimeoutMS: 3000,
       }),
     }),
-    MongooseModule.forFeature([{ name: Resume.name, schema: ResumeSchema }]),
+    MongooseModule.forFeature([
+      { name: Resume.name, schema: ResumeSchema },
+      { name: JobEntity.name, schema: JobEntitySchema },
+      { name: CompanyEntity.name, schema: CompanyEntitySchema },
+      { name: SourceRunEntity.name, schema: SourceRunEntitySchema },
+      { name: UserView.name, schema: UserViewSchema },
+    ]),
     BullModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (cfg: ConfigService) => ({
-        connection: {
-          host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
-          port: Number(cfg.get('REDIS_PORT', 6379)),
-        },
-      }),
+      useFactory: (cfg: ConfigService) => ({ connection: redisConnection(cfg) }),
     }),
-    BullModule.registerQueue({ name: PING_QUEUE }, { name: RESUME_QUEUE }),
+    BullModule.registerQueue(
+      { name: PING_QUEUE },
+      { name: RESUME_QUEUE },
+      { name: JOBS_QUEUE },
+      { name: ENRICH_QUEUE },
+    ),
   ],
   providers: [
     PingProcessor,
     ResumeParseProcessor,
     { provide: AI_PROVIDER, useClass: OllamaProvider },
+    {
+      provide: HttpClient,
+      inject: [ConfigService],
+      useFactory: (cfg: ConfigService) =>
+        new HttpClient({
+          userAgent: cfg.get<string>('JOBMATCH_USER_AGENT', DEFAULT_USER_AGENT),
+          cache: new RedisCache(new Redis(redisConnection(cfg))),
+          minIntervalMs: Number(cfg.get('HTTP_MIN_INTERVAL_MS', 1000)),
+        }),
+    },
+    IngestService,
+    SourceRunner,
+    JobsProcessor,
+    IngestScheduler,
+    EnrichProcessor,
   ],
 })
 export class WorkerModule {}

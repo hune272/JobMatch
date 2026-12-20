@@ -44,6 +44,7 @@ function fakeAi(...answers: string[]) {
       return next;
     },
     embed: async () => [0.1, 0.2],
+    embedMany: async (t: string[]) => t.map(() => [0.1, 0.2]),
   };
   return { ai, calls };
 }

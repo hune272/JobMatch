@@ -1,0 +1,14 @@
+[
+  {
+    "id": "a1b2c3",
+    "text": "Software Engineering Intern",
+    "hostedUrl": "https://jobs.lever.co/acmecluj/a1b2c3",
+    "createdAt": 1797000000000,
+    "country": "RO",
+    "workplaceType": "hybrid",
+    "categories": { "location": "Cluj-Napoca", "commitment": "Internship" },
+    "descriptionPlain": "Join our platform team for 6 months.",
+    "lists": [{ "text": "What you bring", "content": "<li>Python or TypeScript</li><li>Git</li>" }],
+    "additionalPlain": "Romanian or English."
+  }
+]

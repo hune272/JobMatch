@@ -38,13 +38,21 @@ export class OllamaProvider implements AiProvider {
   }
 
   async embed(text: string) {
+    const [vector] = await this.embedMany([text]);
+    return vector;
+  }
+
+  async embedMany(texts: string[]) {
+    if (!texts.length) return [];
     const data = await this.post<{ embeddings?: number[][] }>('/api/embed', {
       model: this.cfg.get<string>('OLLAMA_EMBED_MODEL', 'bge-m3'),
-      input: text,
+      input: texts,
       keep_alive: '10m',
     });
-    const vector = data.embeddings?.[0];
-    if (!vector?.length) throw new Error('Ollama /api/embed returned no embedding');
-    return vector;
+    const vectors = data.embeddings ?? [];
+    if (vectors.length !== texts.length || vectors.some((v) => !v?.length)) {
+      throw new Error('Ollama /api/embed returned no embedding');
+    }
+    return vectors;
   }
 }

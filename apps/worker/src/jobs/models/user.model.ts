@@ -1,0 +1,11 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Schema as MongooseSchema } from 'mongoose';
+import type { Preferences } from '@jobmatch/shared';
+
+/** Read-only view of "users": the worker only needs the preferences. */
+@Schema({ collection: 'users', strict: false })
+export class UserView {
+  @Prop({ type: MongooseSchema.Types.Mixed }) preferences?: Partial<Preferences>;
+}
+
+export const UserViewSchema = SchemaFactory.createForClass(UserView);

@@ -1,0 +1,20 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 1,
+  "content": [
+    {
+      "id": "744000100",
+      "name": "Junior QA Automation Engineer",
+      "releasedDate": "2026-12-11T10:00:00.000Z",
+      "company": { "name": "Acme Cluj" },
+      "location": {
+        "city": "Cluj-Napoca",
+        "country": "ro",
+        "remote": false,
+        "hybrid": true,
+        "fullLocation": "Cluj-Napoca, Cluj, Romania"
+      }
+    }
+  ]
+}

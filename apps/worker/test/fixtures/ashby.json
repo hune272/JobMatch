@@ -1,0 +1,22 @@
+{
+  "jobs": [
+    {
+      "id": "8f9e",
+      "title": "Frontend Developer",
+      "location": "Remote",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "publishedAt": "2026-12-12T08:00:00.000+00:00",
+      "jobUrl": "https://jobs.ashbyhq.com/acme/8f9e",
+      "descriptionPlain": "React, TypeScript and Tailwind CSS.",
+      "compensation": { "scrapeableCompensationSalarySummary": "€40K - €55K" }
+    },
+    {
+      "id": "hidden",
+      "title": "Unlisted",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/acme/hidden"
+    }
+  ]
+}

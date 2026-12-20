@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "slug": "backend-developer-nodejs-berlin-1",
+      "company_name": "Beispiel GmbH",
+      "title": "Backend Developer Node.js (m/w/d)",
+      "description": "<p>Node.js, TypeScript, PostgreSQL.</p>",
+      "remote": true,
+      "url": "https://www.arbeitnow.com/jobs/companies/beispiel/backend-developer-nodejs-berlin-1",
+      "tags": ["Software Development"],
+      "location": "Berlin",
+      "created_at": 1797787831
+    },
+    {
+      "slug": "personalleiter-2",
+      "company_name": "Beispiel GmbH",
+      "title": "Personalleiter (m/w/d)",
+      "description": "<p>Vollzeit in Düsseldorf.</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/beispiel/personalleiter-2",
+      "tags": [],
+      "location": "Düsseldorf",
+      "created_at": 1797787000
+    }
+  ],
+  "links": { "next": null },
+  "meta": { "current_page": 1 }
+}

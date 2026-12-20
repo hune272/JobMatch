@@ -18,6 +18,8 @@ export interface AiProvider {
   /** Returns the raw text of the model's answer (expected to be JSON). */
   generateJson(req: GenerateJsonRequest): Promise<string>;
   embed(text: string): Promise<number[]>;
+  /** Several texts in one call (one model load). */
+  embedMany(texts: string[]): Promise<number[][]>;
 }
 
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
