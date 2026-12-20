@@ -62,3 +62,11 @@ export function relativeDate(iso?: string): string {
   if (days < 30) return `acum ${days} zile`;
   return new Date(iso).toLocaleDateString('ro-RO');
 }
+
+/** "1 an", "2 ani", "20 de ani"; 0 → "fără". */
+export function yearsText(n: number) {
+  if (n === 0) return 'fără';
+  if (n === 1) return '1 an';
+  const rest = Math.floor(n) % 100;
+  return Number.isInteger(n) && (rest === 0 || rest >= 20) ? `${n} de ani` : `${n} ani`;
+}

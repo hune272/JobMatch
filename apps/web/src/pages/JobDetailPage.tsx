@@ -5,7 +5,7 @@ import { SourceLabel, locationText } from '@/components/JobCard';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useJobsApi } from '@/lib/jobs';
-import { JOB_SENIORITY_LABELS, relativeDate } from '@/lib/labels';
+import { JOB_SENIORITY_LABELS, relativeDate, yearsText } from '@/lib/labels';
 
 function SkillList({ title, skills }: { title: string; skills: string[] }) {
   if (!skills.length) return null;
@@ -47,7 +47,7 @@ function Requirements({ job }: { job: Job }) {
         {r.minYears !== undefined && (
           <>
             <dt className="text-muted-foreground">Experiență minimă</dt>
-            <dd>{r.minYears === 0 ? 'fără' : `${r.minYears} ani`}</dd>
+            <dd>{yearsText(r.minYears)}</dd>
           </>
         )}
         {r.seniority && (
