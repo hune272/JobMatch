@@ -4,7 +4,7 @@ Status: accepted
 
 - pnpm workspaces monorepo, TypeScript everywhere, Node.js LTS (24).
 - web: React + Vite, React Router, TanStack Query, Tailwind CSS v4 + shadcn/ui.
-- api: NestJS (REST, Swagger at /api/docs, /health), Mongoose, @nestjs/config.
+- api: NestJS (REST, routes under /api/v1, Swagger at /api/docs), Mongoose, @nestjs/config.
 - worker: standalone NestJS app, BullMQ queues (demo "ping" job).
 - shared: Zod schemas and types used by web, api and worker.
 - Infra: Docker Compose — mongodb-atlas-local (local Vector Search), Redis, Ollama (qwen2.5:7b, bge-m3).

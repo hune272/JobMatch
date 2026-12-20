@@ -203,11 +203,11 @@ resetezi parola manual (cu Mongo pornit și API-ul construit):
 pnpm --filter @jobmatch/api seed:user
 ```
 
-| Ce         | URL                            |
-| ---------- | ------------------------------ |
-| Web        | http://localhost:5173          |
-| API health | http://localhost:3000/health   |
-| Swagger    | http://localhost:3000/api/docs |
+| Ce         | URL                                 |
+| ---------- | ----------------------------------- |
+| Web        | http://localhost:5173               |
+| API health | http://localhost:3000/api/v1/health |
+| Swagger    | http://localhost:3000/api/docs      |
 
 Parsarea CV-ului are nevoie de Ollama (`.\scripts\dev.ps1 -Ollama`). Modele (o singură dată, după ce
 pornește containerul):

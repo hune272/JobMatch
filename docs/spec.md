@@ -15,8 +15,8 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 
 ## Abateri față de specificație în M0
 
-- Rutele API sunt încă fără prefixul `/api/v1` (`/auth/*`, `/me`, `/health`); prefixul se adaugă
-  când apar primele module de domeniu.
+- Rutele API au fost fără prefixul `/api/v1` în M0; din M1 toate rutele sunt sub `/api/v1`
+  (inclusiv `/api/v1/health`). Swagger rămâne la `/api/docs`.
 - `POST /auth/register` nu există (un singur cont, creat din `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
   `POST /auth/logout` nu e necesar încă: tokenurile sunt stateless, logout-ul șterge tokenurile din
   browser.
@@ -33,5 +33,16 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 - Un skill extras de LLM fără dovadă în textul CV-ului (nici citatul, nici numele) este eliminat.
 - Preferințele au în plus `extendedMode` („mod extins”) și se editează în Onboarding și în Setări.
 - `GET /skills` (lista taxonomiei) e un endpoint în plus.
+- Validarea body-urilor se face cu schemele Zod din `packages/shared` (aceleași în API, worker și
+  web), nu cu class-validator; formularele din web folosesc state React simplu, fără React Hook Form.
+- Starea parsării se urmărește prin polling la `GET /resumes/:id/status` (la 2 s), nu prin SSE.
+- `GET /resumes` (lista versiunilor) e un endpoint în plus.
 - Ollama rulează cu `OLLAMA_MAX_LOADED_MODELS=1`: în VM-ul Docker (~8 GB) LLM-ul și modelul de
   embeddings nu încap împreună.
+
+## Încă lipsesc (planificate)
+
+- Loguri Pino (acum loggerul implicit Nest) – M5, odată cu deploy-ul.
+- `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date – M5.
+- Embeddings pe colecția `skills` și indexurile Atlas Vector Search – M3.
+- Build de imagini Docker în CI și teste e2e Playwright – M5.

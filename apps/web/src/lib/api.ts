@@ -6,7 +6,8 @@ import {
   type TokenPair,
 } from '@jobmatch/shared';
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+/** Base of every API route: origin from VITE_API_URL, then the /api/v1 prefix. */
+export const API_URL = `${import.meta.env.VITE_API_URL ?? 'http://localhost:3000'}/api/v1`;
 
 export class ApiError extends Error {
   constructor(
