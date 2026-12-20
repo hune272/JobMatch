@@ -1,9 +1,20 @@
+import type { ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth/RequireAuth';
 import { AppLayout } from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
+import OnboardingPage from './pages/OnboardingPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import ProfilePage from './pages/ProfilePage';
+import SettingsPage from './pages/SettingsPage';
 import { SCREENS } from './screens';
+
+/** Screens that are built; the others show a placeholder until their milestone. */
+const PAGES: Record<string, ComponentType> = {
+  onboarding: OnboardingPage,
+  profil: ProfilePage,
+  setari: SettingsPage,
+};
 
 export default function App() {
   return (
@@ -12,9 +23,16 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to="/onboarding" replace />} />
-          {SCREENS.map((s) => (
-            <Route key={s.path} path={s.path} element={<PlaceholderPage screen={s} />} />
-          ))}
+          {SCREENS.map((s) => {
+            const Page = PAGES[s.path];
+            return (
+              <Route
+                key={s.path}
+                path={s.path}
+                element={Page ? <Page /> : <PlaceholderPage screen={s} />}
+              />
+            );
+          })}
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

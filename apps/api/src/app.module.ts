@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { BullModule } from '@nestjs/bullmq';
 import { HealthController } from './health.controller';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
+import { ResumesModule } from './resumes/resumes.module';
+import { SkillsModule } from './skills/skills.module';
 
 @Module({
   imports: [
@@ -16,8 +19,19 @@ import { AuthModule } from './auth/auth.module';
         serverSelectionTimeoutMS: 3000,
       }),
     }),
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (cfg: ConfigService) => ({
+        connection: {
+          host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
+          port: Number(cfg.get('REDIS_PORT', 6379)),
+        },
+      }),
+    }),
     UsersModule,
     AuthModule,
+    SkillsModule,
+    ResumesModule,
   ],
   controllers: [HealthController],
 })

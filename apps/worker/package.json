@@ -4,8 +4,11 @@
   "private": true,
   "scripts": {
     "build": "nest build",
-    "dev": "nest start --watch --exec \"node --watch\"",
-    "start": "node dist/main.js"
+    "dev": "pnpm run \"/^dev:/\"",
+    "start": "node dist/main.js",
+    "test": "jest",
+    "dev:build": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "dev:run": "node --watch --enable-source-maps dist/main.js"
   },
   "dependencies": {
     "@jobmatch/shared": "workspace:*",
@@ -13,16 +16,40 @@
     "@nestjs/common": "^12.7.0",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.7.0",
+    "@nestjs/mongoose": "^12.0.2",
     "@nestjs/platform-express": "^12.7.0",
     "bullmq": "^6.7.14",
     "ioredis": "^6.2.0",
+    "mongoose": "^9.13.5",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^12.0.17",
+    "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
     "typescript": "~5.9.3"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": ".",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "diagnostics": false
+        }
+      ]
+    },
+    "testEnvironment": "node"
   }
 }

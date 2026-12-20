@@ -22,7 +22,7 @@ function mockFetch(routes: Record<string, unknown>) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      const path = new URL(url).pathname;
+      const path = new URL(url).pathname.replace(/^\/api\/v1/, '');
       const body = routes[path];
       return { ok: body !== undefined, status: body ? 200 : 401, json: async () => body ?? {} };
     }),

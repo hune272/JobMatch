@@ -1,14 +1,18 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import { DEFAULT_PREFERENCES } from '@jobmatch/shared';
 
 @Schema({ _id: false })
 export class Preferences {
-  @Prop({ type: [String], default: [] }) cities!: string[];
-  @Prop({ type: [String], default: [] }) workMode!: string[];
-  @Prop({ type: [String], default: [] }) seniority!: string[];
+  @Prop({ type: [String], default: () => [...DEFAULT_PREFERENCES.cities] }) cities!: string[];
+  @Prop({ type: [String], default: () => [...DEFAULT_PREFERENCES.workMode] }) workMode!: string[];
+  @Prop({ type: [String], default: () => [...DEFAULT_PREFERENCES.seniority] })
+  seniority!: string[];
   @Prop() minSalary?: number;
-  @Prop({ type: [String], default: [] }) languages!: string[];
+  @Prop({ type: [String], default: () => [...DEFAULT_PREFERENCES.languages] })
+  languages!: string[];
   @Prop({ type: [String], default: [] }) excludeSkills!: string[];
+  @Prop({ default: false }) extendedMode!: boolean;
 }
 
 @Schema({ collection: 'users', timestamps: { createdAt: true, updatedAt: true } })

@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @jobmatch/shared build && pnpm -r --parallel --filter ./apps/* --filter @jobmatch/shared dev",
+    "dev": "pnpm --filter @jobmatch/shared build && pnpm -r --filter ./apps/api --filter ./apps/worker build && pnpm -r --parallel --filter ./apps/* --filter @jobmatch/shared dev",
     "build": "pnpm --filter @jobmatch/shared build && pnpm -r --filter \"!@jobmatch/shared\" build",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",

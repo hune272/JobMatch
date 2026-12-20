@@ -34,6 +34,10 @@ services:
     # Pinned: Ollama 0.40.22 (image built 2026-12-11)
     image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     profiles: ['ollama']
+    environment:
+      # Docker Desktop's VM has ~8 GB: qwen2.5:7b (5.5 GB) and bge-m3 (1.2 GB) do not fit
+      # together, so keep one model in memory and let Ollama swap them.
+      OLLAMA_MAX_LOADED_MODELS: '1'
     ports: ['11434:11434']
     volumes:
       - ../../.data/ollama:/root/.ollama
