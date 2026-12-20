@@ -5,7 +5,8 @@
 **Aplicație web care pornește de la CV-ul tău, adună joburi din surse publice legale, le
 ordonează după cât de bine ți se potrivesc și îți spune ce să înveți ca să crești potrivirea.**
 
-> Status: **M0 – Fundație** gata (monorepo, Docker Compose, CI, autentificare JWT, schelet UI).
+> Status: **M0 – Fundație** gata; **M1 – CV și profil** în PR (upload CV, parsare locală cu Ollama,
+> profil editabil și confirmat, preferințe).
 > Specificația completă: [JobMatch – specificație](https://claude.ai/artifact/589J9oSc87D3Eae7QFNhND)
 > · rezumat în [docs/spec.md](docs/spec.md).
 
@@ -138,7 +139,7 @@ Ponderile stau în config.
 ## Plan pe etape
 
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
-- [ ] **M1 · CV și profil** – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
+- [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
 - [ ] **M2 · Colectare joburi** – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
 - [ ] **M3 · Scor de potrivire** – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
 - [ ] **M4 · Recomandări** – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
@@ -154,6 +155,24 @@ Ce conține M0 concret:
 - `apps/worker`: coadă BullMQ demo (`ping` → `pong`).
 - `packages/shared`: scheme Zod comune (health, login, tokenuri, `/me`).
 - CI: lint, build și teste la fiecare push / PR pe `main`.
+
+Ce conține M1:
+
+- **Upload CV** (`POST /resumes`, PDF sau DOCX, max 5 MB): tipul se verifică după conținut, textul
+  se extrage cu pdf-parse / mammoth, fișierul rămâne local în `.data/uploads`, fiecare upload e o
+  versiune nouă. Parsarea pleacă într-o coadă BullMQ (`resume.parse`).
+- **Parsare în worker** printr-un strat `AiProvider` (implementat cu Ollama): `qwen2.5:7b` cu output
+  JSON structurat (schema Zod → JSON Schema), temperatură mică, o reîncercare de reparare dacă
+  JSON-ul nu e valid. Promptul interzice datele inventate; un skill fără dovadă în textul CV-ului e
+  eliminat. La final se calculează embedding-ul profilului cu `bge-m3` (pentru M3).
+- **Taxonomie de ~160 de skilluri** cu aliasuri (colecția `skills`) și normalizator: „React.js” →
+  React, „Nest” → NestJS, „OPC-UA” → OPC UA; skillurile necunoscute rămân, marcate.
+- **Profil**: `GET /me/profile`, `PATCH /resumes/:id/parsed`, `POST /resumes/:id/confirm` (un singur
+  profil confirmat activ), istoricul versiunilor; **preferințe** cu `PATCH /me/preferences`
+  (implicit Cluj-Napoca + Remote, internship + junior, cu „mod extins”).
+- **Web**: Onboarding cu drag & drop și starea parsării, Profil editabil (skilluri pe categorii cu
+  dovada din CV, experiență, proiecte, educație, limbi, roluri), Setări cu preferințele.
+- Pe CPU (Docker Desktop, fără GPU) un CV de o pagină se parsează în ~4–6 minute.
 
 ## Rulare locală (Windows)
 
@@ -190,7 +209,8 @@ pnpm --filter @jobmatch/api seed:user
 | API health | http://localhost:3000/health   |
 | Swagger    | http://localhost:3000/api/docs |
 
-Modele Ollama (după ce pornește containerul):
+Parsarea CV-ului are nevoie de Ollama (`.\scripts\dev.ps1 -Ollama`). Modele (o singură dată, după ce
+pornește containerul):
 `docker exec jobmatch-ollama-1 ollama pull qwen2.5:7b` și `docker exec jobmatch-ollama-1 ollama pull bge-m3`.
 
 Comenzi de la rădăcină: `pnpm dev | build | test | lint | format`.

@@ -21,3 +21,17 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
   `POST /auth/logout` nu e necesar încă: tokenurile sunt stateless, logout-ul șterge tokenurile din
   browser.
 - Guard-ul JWT este scris direct cu `@nestjs/jwt` (fără Passport).
+
+## Abateri față de specificație în M1
+
+- Textul CV-ului se extrage în API la upload (nu în worker), ca un fișier fără text (scanat) să fie
+  refuzat imediat; worker-ul face doar partea cu LLM-ul.
+- Fișierele CV stau local în `.data/uploads` (`UPLOADS_DIR`), necriptate; stocarea S3 / MinIO
+  criptată vine odată cu deploy-ul (M5).
+- Taxonomia de skilluri e în cod (`packages/shared/src/skills/taxonomy.ts`, ~160 de skilluri) și se
+  sincronizează în colecția `skills` la pornirea API-ului; ESCO nu e folosit încă.
+- Un skill extras de LLM fără dovadă în textul CV-ului (nici citatul, nici numele) este eliminat.
+- Preferințele au în plus `extendedMode` („mod extins”) și se editează în Onboarding și în Setări.
+- `GET /skills` (lista taxonomiei) e un endpoint în plus.
+- Ollama rulează cu `OLLAMA_MAX_LOADED_MODELS=1`: în VM-ul Docker (~8 GB) LLM-ul și modelul de
+  embeddings nu încap împreună.
