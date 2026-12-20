@@ -256,7 +256,7 @@ export class IngestService {
       relevant.map((d) => ({
         name: JOB_ENRICH_JOB,
         data: { jobId: String(d._id) },
-        // Manual imports (no priority) go first; BullMQ serves the wait list before prioritized jobs.
+        // Lower than manual imports, which have no priority and so are served first.
         opts: {
           jobId: `enrich-${String(d._id)}`,
           priority: 10,

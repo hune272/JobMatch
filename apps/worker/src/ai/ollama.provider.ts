@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AiProvider, GenerateJsonRequest } from './ai-provider';
+import { readChatStream } from './ndjson';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
@@ -12,7 +13,7 @@ export class OllamaProvider implements AiProvider {
     return this.cfg.get<string>('OLLAMA_URL', 'http://127.0.0.1:11434').replace(/\/$/, '');
   }
 
-  private async post<T>(path: string, body: object): Promise<T> {
+  private async send(path: string, body: object): Promise<Response> {
     const res = await fetch(`${this.url}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -22,19 +23,30 @@ export class OllamaProvider implements AiProvider {
     if (!res.ok) {
       throw new Error(`Ollama ${path} → HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
     }
-    return (await res.json()) as T;
+    return res;
+  }
+
+  private async post<T>(path: string, body: object): Promise<T> {
+    return (await (await this.send(path, body)).json()) as T;
+  }
+
+  /**
+   * Chat is streamed: on CPU an answer can take more than 5 minutes, and Node's fetch gives up
+   * when the response headers take that long ("fetch failed"). Streaming sends them at once.
+   */
+  private async chat(body: object): Promise<string> {
+    const res = await this.send('/api/chat', { ...body, stream: true });
+    return res.body ? readChatStream(res.body) : '';
   }
 
   async generateJson({ messages, schema, temperature = 0.1 }: GenerateJsonRequest) {
-    const data = await this.post<{ message?: { content?: string } }>('/api/chat', {
+    return this.chat({
       model: this.cfg.get<string>('OLLAMA_LLM_MODEL', 'qwen2.5:7b'),
       messages,
       format: schema,
-      stream: false,
       keep_alive: '10m',
       options: { temperature, num_ctx: Number(this.cfg.get('OLLAMA_NUM_CTX', 8192)) },
     });
-    return data.message?.content ?? '';
   }
 
   async embed(text: string) {

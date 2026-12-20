@@ -119,7 +119,8 @@ export class JobsService {
     await this.enrichQueue.add(
       JOB_IMPORT_JOB,
       { jobId: String(doc._id) },
-      { removeOnComplete: 200, removeOnFail: 200 },
+      // lifo: what you import goes next, ahead of jobs queued by scheduled runs.
+      { lifo: true, removeOnComplete: 200, removeOnFail: 200 },
     );
     return toJobDto(doc);
   }
