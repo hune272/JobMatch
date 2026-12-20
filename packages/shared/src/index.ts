@@ -12,3 +12,6 @@ export const PingJobSchema = z.object({ message: z.string().default('ping') });
 export type PingJob = z.infer<typeof PingJobSchema>;
 
 export * from './auth';
+export * from './resume';
+export * from './skills/taxonomy';
+export * from './skills/normalize';
