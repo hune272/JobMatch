@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Agent, fetch } from 'undici';
 import type { AiProvider, GenerateJsonRequest } from './ai-provider';
 import { readChatStream } from './ndjson';
 
-const TEN_MINUTES = 10 * 60 * 1000;
+const TWENTY_MINUTES = 20 * 60 * 1000;
+
+/**
+ * On CPU, Ollama may first have to load a model (other model unloaded, RAM busy) and only then
+ * answer, which can take longer than the 5 minutes Node's fetch waits for response headers
+ * ("fetch failed"). This agent has no header or body timeout; the request's own signal limits it.
+ */
+const slowAgent = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
 @Injectable()
 export class OllamaProvider implements AiProvider {
@@ -13,12 +21,13 @@ export class OllamaProvider implements AiProvider {
     return this.cfg.get<string>('OLLAMA_URL', 'http://127.0.0.1:11434').replace(/\/$/, '');
   }
 
-  private async send(path: string, body: object): Promise<Response> {
+  private async send(path: string, body: object) {
     const res = await fetch(`${this.url}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TEN_MINUTES),
+      signal: AbortSignal.timeout(TWENTY_MINUTES),
+      dispatcher: slowAgent,
     });
     if (!res.ok) {
       throw new Error(`Ollama ${path} → HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -30,10 +39,7 @@ export class OllamaProvider implements AiProvider {
     return (await (await this.send(path, body)).json()) as T;
   }
 
-  /**
-   * Chat is streamed: on CPU an answer can take more than 5 minutes, and Node's fetch gives up
-   * when the response headers take that long ("fetch failed"). Streaming sends them at once.
-   */
+  /** Chat is streamed, so a long answer never sits on an idle connection. */
   private async chat(body: object): Promise<string> {
     const res = await this.send('/api/chat', { ...body, stream: true });
     return res.body ? readChatStream(res.body) : '';
