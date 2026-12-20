@@ -1,0 +1,59 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1823 >>
+stream
+BT
+/F2 16 Tf 1 0 0 1 50 778 Tm (Andrei Ionescu) Tj
+/F1 11 Tf 1 0 0 1 50 761 Tm (Junior Full-Stack Developer | Cluj-Napoca | andrei.ionescu@example.com) Tj
+/F2 12 Tf 1 0 0 1 50 726 Tm (Summary) Tj
+/F1 10 Tf 1 0 0 1 50 710 Tm (Computer science student looking for a junior or internship role in web development and AI.) Tj
+/F2 12 Tf 1 0 0 1 50 675 Tm (Skills) Tj
+/F1 10 Tf 1 0 0 1 50 659 Tm (Languages: TypeScript, JavaScript, Python, C#, SQL) Tj
+/F1 10 Tf 1 0 0 1 50 643 Tm (Frameworks: React, Node.js, NestJS, Express, ASP.NET Core, FastAPI) Tj
+/F1 10 Tf 1 0 0 1 50 627 Tm (Data: MongoDB, PostgreSQL, Redis) Tj
+/F1 10 Tf 1 0 0 1 50 611 Tm (Tools: Docker, Git, GitHub Actions, Linux, Jest) Tj
+/F2 12 Tf 1 0 0 1 50 576 Tm (Experience) Tj
+/F1 10 Tf 1 0 0 1 50 560 Tm (Software Engineering Intern - Nordlight Systems SRL \(06/2025 - 09/2025\)) Tj
+/F1 10 Tf 1 0 0 1 50 544 Tm (- Built REST API endpoints in NestJS with MongoDB for an internal ticketing tool.) Tj
+/F1 10 Tf 1 0 0 1 50 528 Tm (- Wrote unit tests with Jest and containerized the service with Docker.) Tj
+/F1 10 Tf 1 0 0 1 50 512 Tm (IT Support Volunteer - Student Association \(2023 - 2024\)) Tj
+/F1 10 Tf 1 0 0 1 50 496 Tm (- Maintained Linux machines and wrote small Python scripts for inventory.) Tj
+/F2 12 Tf 1 0 0 1 50 461 Tm (Projects) Tj
+/F1 10 Tf 1 0 0 1 50 445 Tm (PlantWatch - React dashboard for greenhouse sensors \(React, TypeScript, PostgreSQL\).) Tj
+/F1 10 Tf 1 0 0 1 50 429 Tm (DocSearch - semantic search over PDFs with FastAPI, embeddings and a vector database.) Tj
+/F2 12 Tf 1 0 0 1 50 394 Tm (Education) Tj
+/F1 10 Tf 1 0 0 1 50 378 Tm (Technical University of Cluj-Napoca - BSc Computer Science \(2022 - 2026\)) Tj
+/F2 12 Tf 1 0 0 1 50 343 Tm (Languages) Tj
+/F1 10 Tf 1 0 0 1 50 327 Tm (Romanian \(native\), English \(C1\), German \(A2\)) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000002126 00000 n 
+0000002223 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2325
+%%EOF
