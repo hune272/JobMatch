@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -26,7 +26,7 @@ const isAts = (s: RunnableSource): s is AtsKind => (ATS_KINDS as readonly string
 const message = (err: unknown) => ((err as Error)?.message ?? String(err)).slice(0, 300);
 
 @Injectable()
-export class SourceRunner {
+export class SourceRunner implements OnModuleInit {
   private readonly log = new Logger(SourceRunner.name);
   private readonly ttlSec = Number(process.env.HTTP_CACHE_HOURS ?? 6) * 3600;
 
@@ -38,6 +38,20 @@ export class SourceRunner {
     @InjectModel(SourceRunEntity.name) private readonly runs: Model<SourceRunEntity>,
     @Optional() @InjectQueue(JOBS_QUEUE) private readonly queue?: Queue,
   ) {}
+
+  /** A run cut short by a restart would stay "running" forever. */
+  async onModuleInit() {
+    const res = await this.runs.updateMany(
+      { status: 'running' },
+      {
+        status: 'failed',
+        finishedAt: new Date(),
+        messages: ['Întrerupt: worker-ul a fost repornit'],
+      },
+    );
+    if (res.modifiedCount)
+      this.log.warn(`Marked ${res.modifiedCount} interrupted run(s) as failed`);
+  }
 
   private ctx(source: RunnableSource, minTtlSec = 0): ConnectorContext {
     return {

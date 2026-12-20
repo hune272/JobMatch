@@ -96,6 +96,8 @@ describe('relevance', () => {
     expect(isRelevant({ ...base, seniority: 'mid' })).toBe(false);
     expect(isRelevant({ ...base, seniority: 'mid' }, { extendedMode: true })).toBe(true);
     expect(isRelevant({ ...base, skills: [] })).toBe(false);
+    expect(isRelevant({ ...base, title: 'Enterprise Account Executive' })).toBe(false);
+    expect(isRelevant({ ...base, title: 'Junior Backend Developer' })).toBe(true);
   });
 
   it('cosine similarity', () => {

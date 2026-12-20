@@ -6,7 +6,12 @@ import {
   type Preferences,
 } from '@jobmatch/shared';
 
+/** Titles of tech roles (English, German, Romanian). Others need several tech skills to count. */
+const TECH_TITLE =
+  /\b(develop|engineer|programm|software|data|devops|sre|qa|test|automation|frontend|front-end|backend|back-end|full[ -]?stack|web|mobile|ios|android|cloud|platform|machine learning|ml|ai|security|cyber|it|intern|trainee|entwickler|informatik|dezvoltator|programator|inginer)/i;
+
 export interface RelevanceInput {
+  title?: string;
   seniority?: JobSeniority;
   location: JobLocation;
   skills: string[];
@@ -15,7 +20,7 @@ export interface RelevanceInput {
 /**
  * Is a job worth the LLM (about a minute on CPU)? Only jobs that could suit you: not senior or
  * lead (mid only in extended mode), remote, in Romania or in one of your cities (any location in
- * extended mode), with at least one known tech skill.
+ * extended mode), with a tech title (or at least 4 tech skills).
  */
 export function isRelevant(
   job: RelevanceInput,
@@ -23,6 +28,7 @@ export function isRelevant(
 ): boolean {
   const extended = prefs.extendedMode ?? false;
   if (!job.skills.length) return false;
+  if (job.title !== undefined && !TECH_TITLE.test(job.title) && job.skills.length < 4) return false;
   if (job.seniority === 'senior' || job.seniority === 'lead') return false;
   if (job.seniority === 'mid' && !extended) return false;
   if (extended) return true;

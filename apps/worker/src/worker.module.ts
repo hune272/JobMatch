@@ -66,6 +66,7 @@ const redisConnection = (cfg: ConfigService) => ({
           userAgent: cfg.get<string>('JOBMATCH_USER_AGENT', DEFAULT_USER_AGENT),
           cache: new RedisCache(new Redis(redisConnection(cfg))),
           minIntervalMs: Number(cfg.get('HTTP_MIN_INTERVAL_MS', 1000)),
+          strictRobots: cfg.get<string>('STRICT_ROBOTS') === 'true',
         }),
     },
     IngestService,

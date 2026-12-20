@@ -53,6 +53,26 @@ describe('HttpClient', () => {
     );
   });
 
+  it('documented APIs follow their own terms unless strictRobots is on', async () => {
+    const robots = 'User-agent: *\nDisallow: /api/';
+    const { http } = client(robots);
+    await expect(http.getJson('https://ex.test/api/jobs', { kind: 'api' })).resolves.toEqual({
+      ok: true,
+    });
+    await expect(http.getText('https://ex.test/api/jobs')).rejects.toBeInstanceOf(
+      RobotsDisallowedError,
+    );
+    const strict = new HttpClient({
+      cache: new MemoryCache(),
+      strictRobots: true,
+      fetchFn: (async (url: string | URL) =>
+        new Response(String(url).endsWith('robots.txt') ? robots : '{}')) as typeof fetch,
+    });
+    await expect(
+      strict.getJson('https://ex.test/api/jobs', { kind: 'api' }),
+    ).rejects.toBeInstanceOf(RobotsDisallowedError);
+  });
+
   it('waits between requests to the same host', async () => {
     const { http, calls } = client('', { minIntervalMs: 120 });
     await Promise.all([http.getText('https://ex.test/1'), http.getText('https://ex.test/2')]);

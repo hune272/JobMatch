@@ -42,7 +42,7 @@ export const greenhouse: AtsConnector = {
   async fetchJobs(token, ctx) {
     const data = await ctx.http.getJson<{ jobs: GreenhouseJob[] }>(
       `https://boards-api.greenhouse.io/v1/boards/${enc(token)}/jobs?content=true`,
-      { ttlSec: ctx.ttlSec },
+      { ttlSec: ctx.ttlSec, kind: 'api' },
     );
     return data.jobs.map((j): RawJob => ({
       sourceId: String(j.id),
@@ -57,7 +57,9 @@ export const greenhouse: AtsConnector = {
   },
   probe: (token, ctx) =>
     exists(async () => {
-      await ctx.http.getJson(`https://boards-api.greenhouse.io/v1/boards/${enc(token)}`, {});
+      await ctx.http.getJson(`https://boards-api.greenhouse.io/v1/boards/${enc(token)}`, {
+        kind: 'api',
+      });
       return true;
     }),
 };
@@ -91,7 +93,7 @@ function leverJobs(base: string) {
   return async (token: string, ctx: ConnectorContext): Promise<RawJob[]> => {
     const data = await ctx.http.getJson<LeverPosting[]>(
       `${base}/v0/postings/${enc(token)}?mode=json`,
-      { ttlSec: ctx.ttlSec },
+      { ttlSec: ctx.ttlSec, kind: 'api' },
     );
     return data.map((p): RawJob => {
       const location = parseLocation(p.categories?.location ?? '', {
@@ -141,7 +143,9 @@ export const lever: AtsConnector = {
   async probe(token, ctx) {
     for (const base of LEVER_HOSTS) {
       const ok = await exists(async () => {
-        await ctx.http.getJson(`${base}/v0/postings/${enc(token)}?mode=json&limit=1`, {});
+        await ctx.http.getJson(`${base}/v0/postings/${enc(token)}?mode=json&limit=1`, {
+          kind: 'api',
+        });
         return true;
       });
       if (ok) return true;
@@ -179,7 +183,7 @@ export const ashby: AtsConnector = {
   async fetchJobs(token, ctx) {
     const data = await ctx.http.getJson<{ jobs: AshbyJob[] }>(
       `https://api.ashbyhq.com/posting-api/job-board/${enc(token)}?includeCompensation=true`,
-      { ttlSec: ctx.ttlSec },
+      { ttlSec: ctx.ttlSec, kind: 'api' },
     );
     return data.jobs
       .filter((j) => j.isListed !== false)
@@ -208,7 +212,7 @@ export const ashby: AtsConnector = {
     exists(async () => {
       const data = await ctx.http.getJson<{ jobs?: unknown[] }>(
         `https://api.ashbyhq.com/posting-api/job-board/${enc(token)}`,
-        {},
+        { kind: 'api' },
       );
       return Array.isArray(data.jobs);
     }),
@@ -248,7 +252,7 @@ export const smartrecruiters: AtsConnector = {
     for (let offset = 0; offset < SR_MAX; offset += SR_PAGE) {
       const page = await ctx.http.getJson<{ totalFound: number; content: SrPosting[] }>(
         `${base}?limit=${SR_PAGE}&offset=${offset}`,
-        { ttlSec: ctx.ttlSec },
+        { ttlSec: ctx.ttlSec, kind: 'api' },
       );
       postings.push(...page.content);
       if (offset + SR_PAGE >= page.totalFound || !page.content.length) break;
@@ -259,7 +263,10 @@ export const smartrecruiters: AtsConnector = {
       let description: string | undefined;
       let url = `https://jobs.smartrecruiters.com/${enc(token)}/${enc(p.id)}`;
       if (!(await ctx.isKnown?.(p.id))) {
-        const d = await ctx.http.getJson<SrDetail>(`${base}/${enc(p.id)}`, { ttlSec: ctx.ttlSec });
+        const d = await ctx.http.getJson<SrDetail>(`${base}/${enc(p.id)}`, {
+          ttlSec: ctx.ttlSec,
+          kind: 'api',
+        });
         const sections = d.jobAd?.sections ?? {};
         description = [
           'jobDescription',
@@ -299,7 +306,7 @@ export const smartrecruiters: AtsConnector = {
     exists(async () => {
       const data = await ctx.http.getJson<{ totalFound?: number }>(
         `https://api.smartrecruiters.com/v1/companies/${enc(token)}/postings?limit=1`,
-        {},
+        { kind: 'api' },
       );
       return (data.totalFound ?? 0) > 0;
     }),
@@ -338,7 +345,7 @@ export const recruitee: AtsConnector = {
   async fetchJobs(token, ctx) {
     const data = await ctx.http.getJson<{ offers: RecruiteeOffer[] }>(
       `https://${enc(token)}.recruitee.com/api/offers/`,
-      { ttlSec: ctx.ttlSec },
+      { ttlSec: ctx.ttlSec, kind: 'api' },
     );
     return data.offers
       .filter((o) => !o.status || o.status === 'published')
@@ -377,7 +384,7 @@ export const recruitee: AtsConnector = {
     exists(async () => {
       const data = await ctx.http.getJson<{ offers?: unknown[] }>(
         `https://${enc(token)}.recruitee.com/api/offers/`,
-        {},
+        { kind: 'api' },
       );
       return Array.isArray(data.offers);
     }),

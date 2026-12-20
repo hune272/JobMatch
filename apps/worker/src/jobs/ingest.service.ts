@@ -176,13 +176,41 @@ export class IngestService {
     return res.modifiedCount;
   }
 
-  /** Embeds new jobs (bge-m3) and marks reposts: same company, nearly the same text. */
+  /**
+   * Embeds new jobs (bge-m3) and marks reposts: same company and city, nearly the same text.
+   * The company's existing embeddings are loaded once per company, not once per job.
+   */
   private async embedAndDedup(ids: Types.ObjectId[]): Promise<number> {
     let duplicates = 0;
     const docs = await this.jobs
       .find({ _id: { $in: ids } })
       .lean()
       .exec();
+    type Known = { _id: Types.ObjectId; city: string; embedding: number[] };
+    const byCompany = new Map<string, Known[]>();
+    const knownFor = async (companyKey: string) => {
+      let list = byCompany.get(companyKey);
+      if (!list) {
+        const existing = await this.jobs
+          .find({
+            companyKey,
+            expired: false,
+            duplicateOf: { $exists: false },
+            embedding: { $exists: true },
+          })
+          .select({ _id: 1, 'location.city': 1, embedding: 1 })
+          .lean()
+          .exec();
+        list = existing.map((e) => ({
+          _id: e._id,
+          city: flatText(e.location?.city ?? ''),
+          embedding: e.embedding ?? [],
+        }));
+        byCompany.set(companyKey, list);
+      }
+      return list;
+    };
+
     for (let i = 0; i < docs.length; i += EMBED_BATCH) {
       const batch = docs.slice(i, i + EMBED_BATCH);
       let vectors: number[][];
@@ -194,25 +222,17 @@ export class IngestService {
       }
       for (const [k, doc] of batch.entries()) {
         const embedding = vectors[k];
-        await this.jobs.updateOne({ _id: doc._id }, { embedding });
-        const others = await this.jobs
-          .find({
-            _id: { $ne: doc._id },
-            companyKey: doc.companyKey,
-            expired: false,
-            duplicateOf: { $exists: false },
-            embedding: { $exists: true },
-          })
-          .select('+embedding')
-          .lean()
-          .exec();
-        const twin = others.find(
-          (o) => o.embedding && cosine(o.embedding, embedding) >= REPOST_SIMILARITY,
+        const city = flatText(doc.location?.city ?? '');
+        const known = await knownFor(doc.companyKey);
+        const twin = known.find(
+          (o) => o.city === city && cosine(o.embedding, embedding) >= REPOST_SIMILARITY,
         );
-        if (twin) {
-          await this.jobs.updateOne({ _id: doc._id }, { duplicateOf: twin._id });
-          duplicates++;
-        }
+        await this.jobs.updateOne(
+          { _id: doc._id },
+          twin ? { embedding, duplicateOf: twin._id } : { embedding },
+        );
+        if (twin) duplicates++;
+        else known.push({ _id: doc._id, city, embedding });
       }
     }
     return duplicates;
@@ -223,7 +243,7 @@ export class IngestService {
     const prefs = await this.preferences();
     const docs = await this.jobs
       .find({ _id: { $in: ids }, duplicateOf: { $exists: false } })
-      .select('_id seniority location skills')
+      .select('_id title seniority location skills')
       .lean()
       .exec();
     const relevant = docs.filter((d) => isRelevant(d, prefs));

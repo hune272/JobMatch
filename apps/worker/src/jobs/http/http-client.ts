@@ -44,6 +44,8 @@ export interface HttpClientOptions {
   /** Minimum time between two requests to the same host. */
   minIntervalMs?: number;
   respectRobots?: boolean;
+  /** Also check robots.txt for documented public APIs (kind 'api'); off by default. */
+  strictRobots?: boolean;
   timeoutMs?: number;
   fetchFn?: typeof fetch;
 }
@@ -54,6 +56,13 @@ export interface RequestOptions {
   method?: 'GET' | 'POST';
   body?: unknown;
   headers?: Record<string, string>;
+  /**
+   * 'page' (default): a web page, robots.txt always applies. 'api': an endpoint the provider
+   * documents for programmatic use (job board APIs); their API terms apply, and robots.txt only
+   * with strictRobots (Remotive and SmartRecruiters disallow their API paths for crawlers while
+   * their documentation invites developers to use them).
+   */
+  kind?: 'page' | 'api';
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -68,6 +77,7 @@ export class HttpClient {
   private readonly cache: HttpCache;
   private readonly minIntervalMs: number;
   private readonly respectRobots: boolean;
+  private readonly strictRobots: boolean;
   private readonly timeoutMs: number;
   private readonly fetchFn: typeof fetch;
   private readonly nextSlot = new Map<string, number>();
@@ -80,6 +90,7 @@ export class HttpClient {
     this.cache = opts.cache ?? new MemoryCache();
     this.minIntervalMs = opts.minIntervalMs ?? 1000;
     this.respectRobots = opts.respectRobots ?? true;
+    this.strictRobots = opts.strictRobots ?? false;
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.fetchFn = opts.fetchFn ?? fetch;
   }
@@ -110,7 +121,8 @@ export class HttpClient {
 
     const u = new URL(url);
     let delayMs = this.minIntervalMs;
-    if (this.respectRobots) {
+    const checkRobots = this.respectRobots && (opts.kind !== 'api' || this.strictRobots);
+    if (checkRobots) {
       const rules = await this.robotsFor(u);
       if (rules && !isAllowed(rules, u.pathname + u.search)) throw new RobotsDisallowedError(url);
       if (rules?.crawlDelaySec) delayMs = Math.max(delayMs, rules.crawlDelaySec * 1000);

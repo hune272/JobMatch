@@ -54,6 +54,25 @@ const CASE_SENSITIVE = new Set([
   'Jest',
   'Jira',
   'Figma',
+  // Also ordinary English words: only the product / acronym spelling counts.
+  'REST',
+  'SOLID',
+  'JS',
+  'ML',
+  'RAG',
+  'YOLO',
+  'Bootstrap',
+  'Postman',
+  'Flutter',
+  'Celery',
+  'Pandas',
+  'Bash',
+  'Sass',
+  'Assembly',
+  'Cypress',
+  'Playwright',
+  'Prisma',
+  'Hibernate',
 ]);
 
 function escapeRegExp(s: string) {

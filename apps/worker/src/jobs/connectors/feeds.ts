@@ -27,7 +27,10 @@ export const arbeitnow: FeedConnector = {
       const data = await ctx.http.getJson<{
         data: ArbeitnowJob[];
         links?: { next?: string | null };
-      }>(`https://www.arbeitnow.com/api/job-board-api?page=${page}`, { ttlSec: ctx.ttlSec });
+      }>(`https://www.arbeitnow.com/api/job-board-api?page=${page}`, {
+        ttlSec: ctx.ttlSec,
+        kind: 'api',
+      });
       for (const j of data.data) {
         out.push({
           sourceId: j.slug,
@@ -75,7 +78,7 @@ export const remotive: FeedConnector = {
     for (const category of categories) {
       const data = await ctx.http.getJson<{ jobs: RemotiveJob[] }>(
         `https://remotive.com/api/remote-jobs?category=${encodeURIComponent(category)}`,
-        { ttlSec: ctx.ttlSec },
+        { ttlSec: ctx.ttlSec, kind: 'api' },
       );
       for (const j of data.jobs) {
         out.push({
@@ -123,7 +126,7 @@ export const jooble: FeedConnector = {
         const data = await ctx.http.postJson<{ jobs?: JoobleJob[] }>(
           `https://jooble.org/api/${encodeURIComponent(key)}`,
           { keywords: kw, location, page: 1 },
-          { ttlSec: ctx.ttlSec },
+          { ttlSec: ctx.ttlSec, kind: 'api' },
         );
         for (const j of data.jobs ?? []) {
           out.push({
