@@ -18,7 +18,7 @@ export function AppLayout() {
           <div className="text-xs text-muted-foreground">Joburi potrivite CV-ului tău</div>
         </div>
         <nav aria-label="Navigare principală" className="flex flex-col gap-1">
-          {SCREENS.map((s) => (
+          {SCREENS.filter((s) => !s.path.includes(':')).map((s) => (
             <NavLink
               key={s.path}
               to={s.href}

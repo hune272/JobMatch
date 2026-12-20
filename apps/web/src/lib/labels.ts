@@ -34,3 +34,31 @@ export const SENIORITY_LABELS = {
   mid: 'Mid-level',
   senior: 'Senior',
 } as const;
+
+export const JOB_SENIORITY_LABELS = { ...SENIORITY_LABELS, lead: 'Lead' } as const;
+export const JOB_WORK_MODE_LABELS = { ...WORK_MODE_LABELS, unknown: 'Nespecificat' } as const;
+
+export const DETECT_LABELS = {
+  pending: 'Se caută ATS-ul…',
+  detected: 'Detectat',
+  not_found: 'ATS negăsit',
+  failed: 'Eroare',
+} as const;
+
+export const RUN_STATUS_LABELS = {
+  running: 'Rulează',
+  ok: 'OK',
+  partial: 'Parțial',
+  failed: 'Eșuat',
+  skipped: 'Sărit',
+} as const;
+
+/** "acum 3 zile" style relative date. */
+export function relativeDate(iso?: string): string {
+  if (!iso) return '';
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days <= 0) return 'azi';
+  if (days === 1) return 'ieri';
+  if (days < 30) return `acum ${days} zile`;
+  return new Date(iso).toLocaleDateString('ro-RO');
+}

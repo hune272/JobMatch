@@ -31,7 +31,7 @@ export const SCREENS: Screen[] = [
   },
   {
     path: 'joburi/:id',
-    href: '/joburi/exemplu',
+    href: '/joburi',
     label: 'Detaliu job',
     description:
       'Descrierea, cerințele extrase, defalcarea scorului, explicația și sugestii de adaptare a CV-ului.',
