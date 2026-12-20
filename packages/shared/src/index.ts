@@ -15,3 +15,6 @@ export * from './auth';
 export * from './resume';
 export * from './skills/taxonomy';
 export * from './skills/normalize';
+export * from './jobs';
+export * from './job-text';
+export * from './skills/extract';
