@@ -29,6 +29,13 @@ import { EnrichProcessor } from './jobs/enrich.processor';
 import { MatchEntity, MatchEntitySchema, SkillView, SkillViewSchema } from './match/match.model';
 import { MatchService } from './match/match.service';
 import { MatchProcessor } from './match/match.processor';
+import {
+  ApplicationView,
+  ApplicationViewSchema,
+  LearningView,
+  LearningViewSchema,
+} from './advice/advice.model';
+import { AdviceService } from './advice/advice.service';
 
 const redisConnection = (cfg: ConfigService) => ({
   host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
@@ -54,6 +61,8 @@ const redisConnection = (cfg: ConfigService) => ({
       { name: UserView.name, schema: UserViewSchema },
       { name: MatchEntity.name, schema: MatchEntitySchema },
       { name: SkillView.name, schema: SkillViewSchema },
+      { name: LearningView.name, schema: LearningViewSchema },
+      { name: ApplicationView.name, schema: ApplicationViewSchema },
     ]),
     BullModule.forRootAsync({
       inject: [ConfigService],
@@ -89,6 +98,7 @@ const redisConnection = (cfg: ConfigService) => ({
     EnrichProcessor,
     MatchService,
     MatchProcessor,
+    AdviceService,
   ],
 })
 export class WorkerModule {}

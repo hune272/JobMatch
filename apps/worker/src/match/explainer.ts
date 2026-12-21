@@ -1,11 +1,7 @@
 import { z } from 'zod';
-import {
-  BLOCKER_CAP,
-  extractSkillsFromText,
-  templateExplanation,
-  type MatchResult,
-} from '@jobmatch/shared';
+import { BLOCKER_CAP, templateExplanation, type MatchResult } from '@jobmatch/shared';
 import type { AiProvider, ChatMessage } from '../ai/ai-provider';
+import { checkGrounded } from './grounding';
 
 const ExplanationSchema = z.object({ explanation: z.string().min(60).max(900) });
 
@@ -20,38 +16,18 @@ Reguli:
 - Nu pomeni ani de experiență, firme sau proiecte.
 - Încheie cu o recomandare: merită să aplice sau nu.`;
 
-const NEGATION =
-  /(?<!\p{L})(lipses|lipsă|nu ai|n-ai|nu cuno|fără|nu stăpân|nu are|îți lipse|iti lipse)/iu;
-const FOREIGN_SCRIPT =
-  /[\u0400-\u04ff\u0590-\u06ff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 const CAP_WORDS = /(?<!\p{L})limit/iu;
-const CLAIMS = /(?<!\p{L})(ai|cunoști|stăpânești|știi)(?!\p{L})/iu;
 
 /** Why the LLM's explanation does not fit the facts, or undefined if it does. */
 export function checkExplanation(text: string, input: ExplainInput, allowed: Set<string>) {
-  if (FOREIGN_SCRIPT.test(text)) return 'nu e scrisă numai în română';
-  const invented = extractSkillsFromText(text).filter((s) => !allowed.has(s.toLowerCase()));
-  if (invented.length) return `numește tehnologii care nu sunt în date: ${invented.join(', ')}`;
   const m = input.match;
+  const problem = checkGrounded(text, {
+    have: [...m.matched, ...m.matchedNice, ...input.profileSkills],
+    lacks: [...m.missing, ...m.missingNice],
+    allowed,
+  });
+  if (problem) return problem;
   if (!m.capped && CAP_WORDS.test(text)) return 'pomenește o limitare a scorului care nu există';
-  const have = new Set(
-    [...m.matched, ...m.matchedNice, ...input.profileSkills].map((s) => s.toLowerCase()),
-  );
-  const lacks = new Set([...m.missing, ...m.missingNice].map((s) => s.toLowerCase()));
-  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
-    const skills = extractSkillsFromText(sentence).map((s) => s.toLowerCase());
-    const negative = NEGATION.test(sentence);
-    const wrongNo = negative && skills.filter((s) => have.has(s) && !lacks.has(s));
-    const wrongYes = !negative && skills.filter((s) => lacks.has(s) && !have.has(s));
-    // A sentence can say both ("ai X, dar îți lipsește Y"): only flag it when it names nothing
-    // from the other list.
-    if (wrongNo && wrongNo.length && !skills.some((s) => lacks.has(s))) {
-      return `spune că îi lipsește ce are: ${wrongNo.join(', ')}`;
-    }
-    if (wrongYes && wrongYes.length && CLAIMS.test(sentence)) {
-      return `spune că are ce îi lipsește: ${wrongYes.join(', ')}`;
-    }
-  }
   return undefined;
 }
 
