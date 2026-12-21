@@ -1,0 +1,54 @@
+# MongoDB Atlas Local (MongoDB + mongot, for Vector Search), one node with its own disk.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+spec:
+  clusterIP: None # headless: the pod is reached as mongo-0.mongo
+  selector: { app: mongo }
+  ports:
+    - { name: mongo, port: 27017 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels: { app: mongo }
+  template:
+    metadata:
+      labels: { app: mongo }
+    spec:
+      containers:
+        - name: mongo
+          # Same pinned version as infra/docker/docker-compose.yml (multi-arch: amd64 + arm64)
+          image: mongodb/mongodb-atlas-local:9.0.9
+          ports:
+            - { name: mongo, containerPort: 27017 }
+          volumeMounts:
+            - { name: data, mountPath: /data/db, subPath: db }
+            - { name: data, mountPath: /data/configdb, subPath: configdb }
+            - { name: data, mountPath: /data/mongot, subPath: mongot }
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { memory: 2Gi }
+          startupProbe:
+            exec: { command: ['/usr/local/bin/runner', 'healthcheck'] }
+            periodSeconds: 10
+            timeoutSeconds: 30
+            failureThreshold: 30
+          livenessProbe:
+            exec: { command: ['/usr/local/bin/runner', 'healthcheck'] }
+            periodSeconds: 30
+            timeoutSeconds: 30
+            failureThreshold: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 10Gi }

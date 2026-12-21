@@ -1,0 +1,15 @@
+# Traefik (built into k3s and k3d). The overlay sets the host.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jobmatch
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: jobmatch.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { name: http } }

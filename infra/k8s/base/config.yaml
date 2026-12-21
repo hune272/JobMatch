@@ -1,0 +1,29 @@
+# Settings that are not secret (the secrets come from secrets.env in the overlay).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobmatch-config
+data:
+  API_PORT: '3000'
+  WORKER_HEALTH_PORT: '3001'
+  MONGODB_URI: mongodb://mongo-0.mongo:27017/?directConnection=true
+  MONGODB_DB: jobmatch
+  REDIS_HOST: redis
+  REDIS_PORT: '6379'
+  # ollama (component) or mock (no LLM: deterministic answers, demo only)
+  AI_PROVIDER: ollama
+  OLLAMA_URL: http://ollama:11434
+  OLLAMA_LLM_MODEL: qwen2.5:7b
+  OLLAMA_EMBED_MODEL: bge-m3
+  OLLAMA_NUM_CTX: '8192'
+  OLLAMA_LLM_KEEP_ALIVE: 5m
+  OLLAMA_EMBED_KEEP_ALIVE: 30s
+  UPLOADS_DIR: /data/uploads
+  INGEST_EVERY_HOURS: '6'
+  HTTP_CACHE_HOURS: '6'
+  STRICT_ROBOTS: 'true'
+  # Alerts: no SMTP_HOST = e-mails are only logged. Set SMTP_* in secrets.env to send them.
+  MAIL_FROM: JobMatch <jobmatch@localhost>
+  # Public addresses, for the links in the alert e-mails (the overlay sets the real host).
+  WEB_URL: http://jobmatch.localhost
+  API_PUBLIC_URL: http://jobmatch.localhost

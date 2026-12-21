@@ -1,0 +1,41 @@
+# k3s on an Oracle Cloud "Always Free" Ampere VM (VM.Standard.A1.Flex, arm64, 2 OCPU / 12 GB).
+# See ../../README.md. Before applying: secrets.env (from secrets.env.example), your host name
+# below (HOST), and an image tag that exists on ghcr.io (a pushed v* tag).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Same namespace as the base, so the generated Secret lands there and its name is rewritten.
+namespace: jobmatch
+resources:
+  - ../../base
+components:
+  - ../../components/ollama
+secretGenerator:
+  - name: jobmatch-secrets
+    envs: [secrets.env]
+images:
+  - name: ghcr.io/hune272/jobmatch-api
+    newTag: 0.5.0
+  - name: ghcr.io/hune272/jobmatch-worker
+    newTag: 0.5.0
+  - name: ghcr.io/hune272/jobmatch-web
+    newTag: 0.5.0
+patches:
+  - path: config.yaml
+  - path: ingress.yaml
+  # 12 GB in total: Ollama with a 1.5B model needs ~2–3 GB, Mongo + mongot ~1.5 GB.
+  - target: { kind: Deployment, name: ollama }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { cpu: '1', memory: 2Gi }, limits: { memory: 5Gi } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: OLLAMA_KEEP_ALIVE, value: 10m }
+  - target: { kind: StatefulSet, name: mongo }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2560Mi } }
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 20Gi

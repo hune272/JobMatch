@@ -1,0 +1,15 @@
+# A small LLM: qwen2.5:7b (5.5 GB, minutes per answer on 2 ARM cores) does not fit next to the
+# rest. qwen2.5:1.5b answers in ~10–40 s on 2 OCPU; qwen2.5:3b is better but ~2x slower.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobmatch-config
+data:
+  OLLAMA_LLM_MODEL: qwen2.5:1.5b
+  # bge-m3 (1.2 GB, 1024 dims): keep it, the Vector Search index is built for 1024 dimensions.
+  OLLAMA_EMBED_MODEL: bge-m3
+  OLLAMA_NUM_CTX: '4096'
+  OLLAMA_LLM_KEEP_ALIVE: 10m
+  INGEST_EVERY_HOURS: '12'
+  WEB_URL: https://HOST
+  API_PUBLIC_URL: https://HOST
