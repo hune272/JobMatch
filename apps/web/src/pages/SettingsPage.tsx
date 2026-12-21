@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CompaniesSettings } from '@/components/CompaniesSettings';
 import { PreferencesForm } from '@/components/PreferencesForm';
+import { SavedSearchesSettings } from '@/components/SavedSearches';
 import { SourcesSettings } from '@/components/SourcesSettings';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useJobsApi } from '@/lib/jobs';
@@ -17,7 +18,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold">Setări</h1>
         <p className="mt-1 text-muted-foreground">
-          Preferințele de căutare, companiile urmărite și sursele de joburi. Alertele vin în M5.
+          Preferințele de căutare, căutările salvate, companiile urmărite și sursele de joburi.
         </p>
       </div>
       <Card>
@@ -35,6 +36,18 @@ export default function SettingsPage() {
               }}
             />
           )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Căutări salvate</CardTitle>
+          <CardDescription>
+            Câte joburi noi a găsit fiecare de când ai deschis-o ultima dată. Frecvența alertei se
+            salvează acum; trimiterea pe e-mail vine în M5.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SavedSearchesSettings />
         </CardContent>
       </Card>
       <Card>

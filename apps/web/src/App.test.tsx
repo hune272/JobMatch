@@ -59,6 +59,7 @@ it('shows the layout with the screens in the sidebar when logged in', async () =
   mockFetch({
     '/health': health,
     '/me': { id: '1', email: 'eu@jobmatch.local', createdAt: new Date().toISOString() },
+    '/applications': [],
   });
   renderAt('/tracker');
   const nav = screen.getByRole('navigation', { name: 'Navigare principală' });
