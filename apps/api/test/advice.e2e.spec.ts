@@ -28,7 +28,11 @@ import { RecommendationsModule } from '../src/recommendations/recommendations.mo
 import { Learning } from '../src/recommendations/learning.schema';
 import { ApplicationsModule } from '../src/applications/applications.module';
 import { ApplicationEntity } from '../src/applications/application.schema';
-import { SavedSearchEntity, SavedSearchesModule } from '../src/saved-searches/saved-searches';
+import {
+  SavedSearchEntity,
+  SavedSearchesModule,
+  unsubscribeToken,
+} from '../src/saved-searches/saved-searches';
 import { FakeModel } from './support/fake-model';
 
 const EMAIL = 'test@jobmatch.local';
@@ -336,6 +340,15 @@ describe('recommendations, skill gaps, tracker and saved searches (e2e)', () => 
       await post('/saved-searches')
         .send({ name: 'x', filters: { remote: 'mars' } })
         .expect(422);
+      // The link in the alert e-mail works without logging in, only with the right token.
+      await http()
+        .get(`/saved-searches/${created.id}/unsubscribe?token=nope`)
+        .expect(200, /invalid/);
+      const token = unsubscribeToken(created.id, 'test-access');
+      await http()
+        .get(`/saved-searches/${created.id}/unsubscribe?token=${token}`)
+        .expect(200, /e oprită/);
+      expect(searches.docs[0].alertFrequency).toBe('none');
       await del(`/saved-searches/${created.id}`).expect(204);
       expect((await get('/saved-searches').expect(200)).body).toEqual([]);
     });

@@ -15,10 +15,10 @@ import {
   type JobSummary,
   type SemanticSearch,
   type SemanticSearchResponse,
+  buildJobQuery,
 } from '@jobmatch/shared';
 import { MatchesService } from '../matches/matches.service';
 import { Job, JobDocument } from './job.schema';
-import { buildJobQuery } from './job-query';
 
 type JobLike = Pick<JobDocument, '_id'> & Partial<Job>;
 

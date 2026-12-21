@@ -453,3 +453,6 @@ export const SavedSearchSchema = z.object({
   createdAt: z.string(),
 });
 export type SavedSearch = z.infer<typeof SavedSearchSchema>;
+
+export const ALERTS_QUEUE = 'alerts';
+export const ALERTS_RUN_JOB = 'alerts.run';

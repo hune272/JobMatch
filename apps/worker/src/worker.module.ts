@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import Redis from 'ioredis';
 import {
+  ALERTS_QUEUE,
   ENRICH_QUEUE,
   JOBS_QUEUE,
   MATCH_QUEUE,
@@ -14,6 +15,7 @@ import {
 import { PingProcessor } from './ping.processor';
 import { AI_PROVIDER } from './ai/ai-provider';
 import { OllamaProvider } from './ai/ollama.provider';
+import { MockAiProvider } from './ai/mock.provider';
 import { Resume, ResumeSchema } from './resume/resume.model';
 import { ResumeParseProcessor } from './resume/resume-parse.processor';
 import { CompanyEntity, CompanyEntitySchema } from './jobs/models/company.model';
@@ -36,6 +38,8 @@ import {
   LearningViewSchema,
 } from './advice/advice.model';
 import { AdviceService } from './advice/advice.service';
+import { SavedSearchView, SavedSearchViewSchema } from './alerts/alerts.model';
+import { AlertsProcessor, AlertsService } from './alerts/alerts.service';
 
 const redisConnection = (cfg: ConfigService) => ({
   host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
@@ -63,6 +67,7 @@ const redisConnection = (cfg: ConfigService) => ({
       { name: SkillView.name, schema: SkillViewSchema },
       { name: LearningView.name, schema: LearningViewSchema },
       { name: ApplicationView.name, schema: ApplicationViewSchema },
+      { name: SavedSearchView.name, schema: SavedSearchViewSchema },
     ]),
     BullModule.forRootAsync({
       inject: [ConfigService],
@@ -74,12 +79,19 @@ const redisConnection = (cfg: ConfigService) => ({
       { name: JOBS_QUEUE },
       { name: ENRICH_QUEUE },
       { name: MATCH_QUEUE },
+      { name: ALERTS_QUEUE },
     ),
   ],
   providers: [
     PingProcessor,
     ResumeParseProcessor,
-    { provide: AI_PROVIDER, useClass: OllamaProvider },
+    {
+      provide: AI_PROVIDER,
+      inject: [ConfigService],
+      // mock: no Ollama (end-to-end tests, quick demo).
+      useFactory: (cfg: ConfigService) =>
+        cfg.get<string>('AI_PROVIDER') === 'mock' ? new MockAiProvider() : new OllamaProvider(cfg),
+    },
     {
       provide: HttpClient,
       inject: [ConfigService],
@@ -99,6 +111,8 @@ const redisConnection = (cfg: ConfigService) => ({
     MatchService,
     MatchProcessor,
     AdviceService,
+    AlertsService,
+    AlertsProcessor,
   ],
 })
 export class WorkerModule {}

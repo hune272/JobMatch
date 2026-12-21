@@ -22,3 +22,5 @@ export * from './match-schema';
 export * from './match';
 export * from './skills/docs';
 export * from './advice';
+export * from './ai-mock';
+export * from './job-query';
