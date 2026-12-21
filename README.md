@@ -140,7 +140,7 @@ Ponderile stau în config.
 
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
 - [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
-- [ ] **M2 · Colectare joburi** _(în lucru, local)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
+- [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
 - [ ] **M3 · Scor de potrivire** – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
 - [ ] **M4 · Recomandări** – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
 - [ ] **M5 · Publicare** – deploy + manifeste K8s, alerte email, teste e2e, demo
@@ -174,7 +174,7 @@ Ce conține M1:
   dovada din CV, experiență, proiecte, educație, limbi, roluri), Setări cu preferințele.
 - Pe CPU (Docker Desktop, fără GPU) un CV de o pagină se parsează în ~4–6 minute.
 
-Ce conține M2 (în lucru):
+Ce conține M2:
 
 - **Conectori** pentru job board-urile publice Greenhouse, Lever (SUA și UE), Ashby, SmartRecruiters
   și Recruitee, câte unul per companie urmărită, plus Arbeitnow, Remotive (cu link înapoi și numele
