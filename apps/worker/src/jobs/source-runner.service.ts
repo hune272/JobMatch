@@ -7,6 +7,7 @@ import {
   ATS_KINDS,
   JOBS_QUEUE,
   SOURCE_RUN_JOB,
+  robotsDisabledReason,
   type AtsKind,
   type RunnableSource,
   type RunStatus,
@@ -83,8 +84,12 @@ export class SourceRunner implements OnModuleInit {
       for (const k of Object.keys(total) as Array<keyof IngestCounts>) total[k] += c[k];
     };
 
+    const robotsReason = robotsDisabledReason(source, process.env);
     try {
-      if (isAts(source)) {
+      if (robotsReason) {
+        status = 'skipped';
+        errors.push(robotsReason);
+      } else if (isAts(source)) {
         const filter: Record<string, unknown> = {
           ats: source,
           detectStatus: 'detected',

@@ -1,4 +1,4 @@
-import { detectAtsFromUrl, type AtsKind } from '@jobmatch/shared';
+import { detectAtsFromUrl, robotsDisabledReason, type AtsKind } from '@jobmatch/shared';
 import { ATS_CONNECTORS } from './connectors/ats';
 import type { ConnectorContext } from './connectors/types';
 
@@ -56,6 +56,7 @@ export async function detectCompanyAts(
   }
 
   for (const connector of ATS_CONNECTORS) {
+    if (robotsDisabledReason(connector.kind, process.env)) continue;
     for (const token of slugCandidates(company.name)) {
       try {
         if (await connector.probe(token, ctx)) return { ats: connector.kind, token, via: 'name' };

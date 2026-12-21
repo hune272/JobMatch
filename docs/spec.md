@@ -42,12 +42,12 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 
 ## Abateri față de specificație în M2
 
-- robots.txt se respectă pentru paginile web (pagina de cariere la detectarea ATS-ului, importul
-  unui link). Pentru API-urile publice documentate ale job board-urilor (Greenhouse, Lever, Ashby,
-  SmartRecruiters, Recruitee, Arbeitnow, Remotive, Jooble) se aplică termenii API-ului:
-  Remotive și SmartRecruiters interzic `/api/` în robots.txt pentru crawlere, deși documentația
-  lor invită dezvoltatorii să folosească API-ul. `STRICT_ROBOTS=true` aplică robots.txt și aici
-  (și oprește cele două surse).
+- robots.txt se respectă implicit peste tot (`STRICT_ROBOTS=true`). Remotive și SmartRecruiters
+  interzic `/api/` în robots.txt pentru crawlere, deși documentația lor invită dezvoltatorii să
+  folosească API-ul, așa că sunt **oprite implicit** (în Setări apar cu motivul). Cu
+  `STRICT_ROBOTS=false` le poți porni: atunci pentru API-urile publice documentate se aplică
+  termenii API-ului, iar paginile web (pagina de cariere, importul unui link) respectă în continuare
+  robots.txt.
 - Remotive: cel mult o cerere la 6 ore (termenii lor: max. 4 pe zi), link înapoi și „via Remotive”
   pe fiecare job.
 - Cerințele cu LLM se extrag doar pentru joburile relevante (rol tehnic, nu senior / lead, Cluj,

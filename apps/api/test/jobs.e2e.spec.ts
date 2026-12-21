@@ -214,7 +214,7 @@ describe('jobs, companies and sources (e2e)', () => {
   });
 
   describe('sources', () => {
-    it('lists every source; Jooble is off without a key', async () => {
+    it('lists every source; Jooble is off without a key, robots-blocked ones by default', async () => {
       const res = await get('/sources').expect(200);
       const list = SourceInfoSchema.array().parse(res.body);
       expect(list.map((s) => s.name)).toEqual([
@@ -228,10 +228,17 @@ describe('jobs, companies and sources (e2e)', () => {
         'jooble',
       ]);
       expect(list.find((s) => s.name === 'jooble')).toMatchObject({ enabled: false });
-      expect(list.find((s) => s.name === 'remotive')).toMatchObject({
+      expect(list.find((s) => s.name === 'arbeitnow')).toMatchObject({
         enabled: true,
         kind: 'feed',
       });
+      // robots.txt forbids their API: off unless STRICT_ROBOTS=false
+      for (const name of ['remotive', 'smartrecruiters']) {
+        expect(list.find((s) => s.name === name)).toMatchObject({
+          enabled: false,
+          disabledReason: expect.stringContaining('robots.txt'),
+        });
+      }
     });
 
     it('queues a manual run; unknown source → 404', async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  robotsDisabledReason,
   JobImportSchema,
   JobListQuerySchema,
   detectAtsFromUrl,
@@ -127,5 +128,14 @@ describe('JobListQuerySchema', () => {
       includeExpired: true,
     });
     expect(JobListQuerySchema.safeParse({ postedAfter: 'yesterday' }).success).toBe(false);
+  });
+});
+
+describe('robotsDisabledReason', () => {
+  it('turns off sources whose robots.txt forbids the API, unless STRICT_ROBOTS=false', () => {
+    expect(robotsDisabledReason('remotive', {})).toMatch(/robots\.txt/);
+    expect(robotsDisabledReason('smartrecruiters', { STRICT_ROBOTS: 'true' })).toBeDefined();
+    expect(robotsDisabledReason('remotive', { STRICT_ROBOTS: 'false' })).toBeUndefined();
+    expect(robotsDisabledReason('greenhouse', {})).toBeUndefined();
   });
 });

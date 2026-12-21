@@ -21,6 +21,7 @@ import {
   SOURCE_META,
   SOURCE_RUN_JOB,
   compact,
+  robotsDisabledReason,
   type AtsKind,
   type RunnableSource,
   type RunStatus,
@@ -84,7 +85,7 @@ export class SourcesService {
     if (name === 'jooble' && !this.cfg.get<string>('JOOBLE_API_KEY')) {
       return 'Lipsește JOOBLE_API_KEY în .env';
     }
-    return undefined;
+    return robotsDisabledReason(name, { STRICT_ROBOTS: this.cfg.get<string>('STRICT_ROBOTS') });
   }
 
   async list(): Promise<SourceInfo[]> {

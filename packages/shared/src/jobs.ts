@@ -20,6 +20,26 @@ export type JobSource = (typeof JOB_SOURCES)[number];
 export const RUNNABLE_SOURCES = [...ATS_KINDS, ...FEED_SOURCES] as const;
 export type RunnableSource = (typeof RUNNABLE_SOURCES)[number];
 
+/**
+ * Sources whose robots.txt disallows their public API for crawlers, although their docs invite
+ * developers to use it. Off by default; STRICT_ROBOTS=false turns them on.
+ */
+export const ROBOTS_BLOCKED_SOURCES: readonly RunnableSource[] = ['remotive', 'smartrecruiters'];
+
+export function isStrictRobots(env: Record<string, string | undefined>): boolean {
+  return env.STRICT_ROBOTS?.trim().toLowerCase() !== 'false';
+}
+
+/** Why a source is off because of robots.txt, or undefined. */
+export function robotsDisabledReason(
+  source: string,
+  env: Record<string, string | undefined>,
+): string | undefined {
+  return isStrictRobots(env) && (ROBOTS_BLOCKED_SOURCES as readonly string[]).includes(source)
+    ? 'robots.txt-ul sursei interzice API-ul; STRICT_ROBOTS=false în .env o activează'
+    : undefined;
+}
+
 export interface SourceMeta {
   name: JobSource;
   label: string;

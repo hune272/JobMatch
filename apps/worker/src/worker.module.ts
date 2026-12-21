@@ -3,7 +3,13 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import Redis from 'ioredis';
-import { ENRICH_QUEUE, JOBS_QUEUE, PING_QUEUE, RESUME_QUEUE } from '@jobmatch/shared';
+import {
+  ENRICH_QUEUE,
+  JOBS_QUEUE,
+  PING_QUEUE,
+  RESUME_QUEUE,
+  isStrictRobots,
+} from '@jobmatch/shared';
 import { PingProcessor } from './ping.processor';
 import { AI_PROVIDER } from './ai/ai-provider';
 import { OllamaProvider } from './ai/ollama.provider';
@@ -66,7 +72,7 @@ const redisConnection = (cfg: ConfigService) => ({
           userAgent: cfg.get<string>('JOBMATCH_USER_AGENT', DEFAULT_USER_AGENT),
           cache: new RedisCache(new Redis(redisConnection(cfg))),
           minIntervalMs: Number(cfg.get('HTTP_MIN_INTERVAL_MS', 1000)),
-          strictRobots: cfg.get<string>('STRICT_ROBOTS') === 'true',
+          strictRobots: isStrictRobots({ STRICT_ROBOTS: cfg.get<string>('STRICT_ROBOTS') }),
         }),
     },
     IngestService,

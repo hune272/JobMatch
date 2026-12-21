@@ -180,7 +180,8 @@ Ce conține M2 (în lucru):
   și Recruitee, câte unul per companie urmărită, plus Arbeitnow, Remotive (cu link înapoi și numele
   sursei pe fiecare job) și Jooble (doar cu `JOOBLE_API_KEY`). Toate trec printr-un singur client HTTP:
   User-Agent care identifică aplicația, pauză între cereri pe același site, cache în Redis (6h) și
-  robots.txt respectat pentru paginile web.
+  robots.txt respectat. Remotive și SmartRecruiters interzic API-ul în robots.txt, așa că sunt oprite
+  implicit; `STRICT_ROBOTS=false` în `.env` le pornește (vezi `docs/spec.md`).
 - **Companii urmărite** (`POST /companies/follow` cu nume sau link de cariere): worker-ul găsește
   ATS-ul din link, din linkurile de pe pagina de cariere sau încercând numele firmei la fiecare ATS.
 - **Ingest**: normalizare la un format comun, skilluri găsite cu taxonomia, deduplicare după
