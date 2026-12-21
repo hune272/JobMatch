@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
 # bullmq declares ioredis only as an optional peer; without this pnpm can
 # install a second bullmq copy that cannot require ioredis.

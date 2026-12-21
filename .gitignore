@@ -9,3 +9,11 @@ coverage
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Playwright
+e2e/test-results
+e2e/playwright-report
+e2e/blob-report
+
+# Kubernetes secrets (from infra/k8s/secrets.env.example)
+infra/k8s/overlays/*/secrets.env

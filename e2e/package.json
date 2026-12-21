@@ -1,0 +1,13 @@
+{
+  "name": "@jobmatch/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright end-to-end tests against a running stack (AI_PROVIDER=mock)",
+  "scripts": {
+    "e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screens.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

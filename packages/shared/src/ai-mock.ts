@@ -68,13 +68,24 @@ export function mockJsonAnswer(
   if (props.includes('must')) {
     const base = { must: skills.slice(0, 5), nice: skills.slice(5, 10), languages: [] };
     if (!props.includes('title')) return JSON.stringify(base);
-    const title =
-      text
-        .replace(/^Text:\s*"*\s*/, '')
-        .split('\n')[0]
-        .trim()
-        .slice(0, 120) || 'Job';
-    return JSON.stringify({ ...base, title, company: 'Import', location: '', workMode: 'unknown' });
+    // Pasted postings: first line = title; "Company:" and "Location:" lines if present.
+    const body = text.replace(/^Text:\s*"*\s*/, '');
+    const title = body.split('\n')[0].trim().slice(0, 120) || 'Job';
+    const field = (name: string) => body.match(new RegExp(`^${name}:\\s*(.+)$`, 'mi'))?.[1].trim();
+    const workMode = /\bremote\b/i.test(body)
+      ? 'remote'
+      : /\bhybrid\b/i.test(body)
+        ? 'hybrid'
+        : 'unknown';
+    const level = body.match(/\b(internship|junior|mid|senior|lead)\b/i)?.[1].toLowerCase();
+    return JSON.stringify({
+      ...base,
+      title,
+      company: field('Company') ?? 'Import',
+      location: field('Location') ?? '',
+      workMode,
+      ...(level ? { seniority: level } : {}),
+    });
   }
   if (props.includes('explanation')) {
     return JSON.stringify({
