@@ -155,7 +155,9 @@ export default function TrackerPage() {
         </p>
       )}
       {apps.data && apps.data.length > 0 && (
-        <div className="grid gap-3 overflow-x-auto md:grid-cols-5">
+        // Phones: columns one under the other. Tablets and laptops: a row of fixed-width columns
+        // that scrolls sideways (five columns never fit next to the menu). Wide screens: a grid.
+        <div className="flex flex-col gap-3 sm:snap-x sm:flex-row sm:overflow-x-auto sm:pb-2 2xl:grid 2xl:grid-cols-5 2xl:overflow-visible">
           {APPLICATION_STATUSES.map((status) => {
             const cards = apps.data.filter((a) => a.status === status);
             return (
@@ -175,7 +177,7 @@ export default function TrackerPage() {
                   if (app && app.status !== status) patch.mutate({ id, p: { status } });
                 }}
                 className={cn(
-                  'flex min-h-40 min-w-52 flex-col gap-2 rounded-lg bg-muted/50 p-2',
+                  'flex flex-col gap-2 rounded-lg bg-muted/50 p-2 sm:min-h-40 sm:w-72 sm:shrink-0 sm:snap-start 2xl:w-auto',
                   over === status && 'ring-2 ring-primary',
                 )}
               >
