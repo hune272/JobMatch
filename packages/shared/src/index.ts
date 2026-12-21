@@ -20,3 +20,5 @@ export * from './job-text';
 export * from './skills/extract';
 export * from './match-schema';
 export * from './match';
+export * from './skills/docs';
+export * from './advice';
