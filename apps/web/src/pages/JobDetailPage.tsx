@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { SOURCE_META, type Job } from '@jobmatch/shared';
 import { SourceLabel, locationText } from '@/components/JobCard';
+import { ApplicationPanel } from '@/components/ApplicationPanel';
 import { MatchPanel } from '@/components/MatchPanel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -145,6 +146,15 @@ export default function JobDetailPage() {
           </a>
         )}
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Aplicare</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ApplicationPanel jobId={j.id} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

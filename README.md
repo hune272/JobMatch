@@ -141,8 +141,8 @@ Ponderile stau în config.
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
 - [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
 - [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
-- [ ] **M3 · Scor de potrivire** _(în lucru, local)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
-- [ ] **M4 · Recomandări** – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
+- [ ] **M3 · Scor de potrivire** _(în PR)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
+- [ ] **M4 · Recomandări** _(în lucru, local)_ – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
 - [ ] **M5 · Publicare** – deploy + manifeste K8s, alerte email, teste e2e, demo
 
 Ce conține M0 concret:
@@ -200,7 +200,7 @@ Ce conține M2:
 - Pe CPU, embeddings durează ~1,5 s per job nou, iar cerințele cu LLM ~2–3 minute per job; de aceea
   LLM-ul rulează doar pe joburile care ți se potrivesc.
 
-Ce conține M3 (în lucru):
+Ce conține M3:
 
 - **Scor 0–100** după formula din specificație: 45% cerințe obligatorii, 15% nice-to-have, 20%
   similaritate profil ↔ job (embeddings `bge-m3`), 10% nivel, 5% locație / remote, 5% limbi.
@@ -222,6 +222,29 @@ Ce conține M3 (în lucru):
   scor minim și sortare după scor, căutare semantică, pe detaliu defalcarea, skillurile apropiate și
   explicația.
 - Pe CPU: 968 de joburi se scorează în ~1 s (după embeddings), o explicație durează 20–100 s.
+
+Ce conține M4 (în lucru):
+
+- **Recomandări** (`GET /recommendations`), din scorurile joburilor active:
+  - „Aplică acum”: scor ≥ 60, publicat în ultimele 30 de zile, nicio cerință obligatorie lipsă,
+    cel mult 2 nice-to-have lipsă;
+  - „Aproape”: joburi din zona ta (similaritate bună) cu 1–2 cerințe obligatorii lipsă, cu ce să
+    înveți;
+  - „Companii de urmărit”: cel puțin 2 joburi cu scor ≥ 50 la companii pe care nu le urmărești;
+  - pragurile sunt în `RECOMMENDATION_RULES` (`packages/shared`).
+- **Skill gap** (`GET /recommendations/skill-gaps`): skillurile obligatorii lipsă din joburile din
+  zona ta, ponderate cu scorul jobului, cu câte joburi deblochează singure.
+- **Plan de învățare** (`GET /skill-gaps/:skill/plan`): link spre documentația oficială (dintr-o
+  listă verificată; modelul nu scrie linkuri), pași și o idee de proiect pornind de la proiectele
+  tale, scrise de `qwen2.5:7b` și verificate. Marchezi skillul „de învățat / învăț / am învățat”;
+  un skill învățat îl adaugi în profil doar după ce confirmi.
+- **Tracker** (`/applications`): kanban pe stări (salvat, aplicat, interviu, ofertă, respins), cu
+  istoric, date, note. Pe pagina jobului: „Salvează”, „Am aplicat” și **Sugestii CV** (ce skilluri
+  și ce experiență să pui în față, din profilul tău, plus ce să nu treci în CV).
+- **Căutări salvate** (`/saved-searches`) cu numărul de joburi noi și frecvența alertei; e-mailurile
+  vin în M5.
+- Pe CPU: recomandările și skill gap-ul răspund în ~0,1 s; un plan sau sugestiile CV durează 1–2
+  minute.
 
 ## Rulare locală (Windows)
 

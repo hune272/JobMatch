@@ -32,7 +32,7 @@ const EMBED_BATCH = 32;
 const WRITE_BATCH = 200;
 const JOB_EMBED_BATCH = 16;
 
-interface ActiveProfile {
+export interface ActiveProfile {
   userId: Types.ObjectId;
   resumeId: Types.ObjectId;
   version: number;
@@ -118,7 +118,7 @@ export class MatchService implements OnModuleInit {
   // Profile
 
   /** The confirmed CV, else the newest parsed one (as the API's GET /me/profile). */
-  private async activeProfile(userId: Types.ObjectId): Promise<ActiveProfile | null> {
+  async activeProfile(userId: Types.ObjectId): Promise<ActiveProfile | null> {
     const doc =
       (await this.resumes.findOne({ userId, status: 'confirmed' }).select('+embedding').exec()) ??
       (await this.resumes

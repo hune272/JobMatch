@@ -4,7 +4,11 @@ import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullm
 import { Job, Queue } from 'bullmq';
 import { Model } from 'mongoose';
 import {
+  APPLICATION_TAILOR_JOB,
+  ApplicationTailorJobSchema,
   ENRICH_QUEUE,
+  LEARNING_PLAN_JOB,
+  LearningPlanJobSchema,
   JOB_ENRICH_JOB,
   JOB_IMPORT_JOB,
   JobRefSchema,
@@ -26,10 +30,14 @@ import { JobExtractor, toWorkMode } from './job-extractor';
 import { JobEntity } from './models/job.model';
 import { jobEmbeddingText } from './relevance';
 import { MatchService } from '../match/match.service';
+import { AdviceService } from '../advice/advice.service';
 
 const message = (err: unknown) => ((err as Error)?.message ?? String(err)).slice(0, 500);
 
-/** LLM work, one job at a time: requirements, manual imports and match explanations. */
+/**
+ * LLM work, one job at a time: requirements, manual imports, match explanations, learning plans
+ * and CV advice.
+ */
 @Processor(ENRICH_QUEUE, { concurrency: 1, lockDuration: 300_000 })
 export class EnrichProcessor extends WorkerHost {
   private readonly log = new Logger(EnrichProcessor.name);
@@ -40,6 +48,7 @@ export class EnrichProcessor extends WorkerHost {
     @Inject(AI_PROVIDER) private readonly ai: AiProvider,
     private readonly http: HttpClient,
     private readonly matches: MatchService,
+    private readonly advice: AdviceService,
     @Optional() @InjectQueue(MATCH_QUEUE) private readonly matchQueue?: Queue,
   ) {
     super();
@@ -50,6 +59,14 @@ export class EnrichProcessor extends WorkerHost {
     if (job.name === MATCH_EXPLAIN_JOB) {
       const { userId, jobId } = MatchExplainJobSchema.parse(job.data);
       return this.matches.explain(userId, jobId);
+    }
+    if (job.name === LEARNING_PLAN_JOB) {
+      const { userId, skill } = LearningPlanJobSchema.parse(job.data);
+      return this.advice.plan(userId, skill);
+    }
+    if (job.name === APPLICATION_TAILOR_JOB) {
+      const { userId, applicationId } = ApplicationTailorJobSchema.parse(job.data);
+      return this.advice.tailor(userId, applicationId);
     }
     const { jobId } = JobRefSchema.parse(job.data);
     if (job.name === JOB_ENRICH_JOB) return this.enrich(jobId);
@@ -151,6 +168,16 @@ export class EnrichProcessor extends WorkerHost {
     if (job?.name === MATCH_EXPLAIN_JOB) {
       const data = MatchExplainJobSchema.safeParse(job.data);
       if (data.success) await this.matches.explainFailed(data.data.userId, data.data.jobId);
+      return;
+    }
+    if (job?.name === LEARNING_PLAN_JOB) {
+      const data = LearningPlanJobSchema.safeParse(job.data);
+      if (data.success) await this.advice.planFailed(data.data.userId, data.data.skill);
+      return;
+    }
+    if (job?.name === APPLICATION_TAILOR_JOB) {
+      const data = ApplicationTailorJobSchema.safeParse(job.data);
+      if (data.success) await this.advice.tailorFailed(data.data.applicationId);
       return;
     }
     const ref = JobRefSchema.safeParse(job?.data);

@@ -8,6 +8,9 @@ import JobsPage from './pages/JobsPage';
 import OnboardingPage from './pages/OnboardingPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import ProfilePage from './pages/ProfilePage';
+import RecommendationsPage from './pages/RecommendationsPage';
+import SkillGapPage from './pages/SkillGapPage';
+import TrackerPage from './pages/TrackerPage';
 import SettingsPage from './pages/SettingsPage';
 import { SCREENS } from './screens';
 
@@ -17,6 +20,9 @@ const PAGES: Record<string, ComponentType> = {
   profil: ProfilePage,
   joburi: JobsPage,
   'joburi/:id': JobDetailPage,
+  recomandari: RecommendationsPage,
+  'skill-gap': SkillGapPage,
+  tracker: TrackerPage,
   setari: SettingsPage,
 };
 

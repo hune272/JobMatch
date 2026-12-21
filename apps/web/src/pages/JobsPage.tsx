@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { JobCard } from '@/components/JobCard';
 import { JobFilters, readFilters, type JobFilterValues } from '@/components/JobFilters';
 import { JobImportForm } from '@/components/JobImportForm';
+import { SaveSearchForm } from '@/components/SavedSearches';
 import { SemanticSearch } from '@/components/SemanticSearch';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +17,7 @@ export default function JobsPage() {
   const [params, setParams] = useSearchParams();
   const [showImport, setShowImport] = useState(false);
   const [showSemantic, setShowSemantic] = useState(false);
+  const [showSave, setShowSave] = useState(false);
   const recompute = useMutation({ mutationFn: () => api.recompute() });
   const filters = readFilters(params);
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
@@ -49,6 +51,9 @@ export default function JobsPage() {
           <Button variant="outline" onClick={() => setShowSemantic((v) => !v)}>
             {showSemantic ? 'Închide căutarea semantică' : 'Căutare semantică'}
           </Button>
+          <Button variant="outline" onClick={() => setShowSave((v) => !v)}>
+            {showSave ? 'Închide' : 'Salvează căutarea'}
+          </Button>
           <Button variant="outline" onClick={() => setShowImport((v) => !v)}>
             {showImport ? 'Închide importul' : 'Importă un job'}
           </Button>
@@ -70,6 +75,20 @@ export default function JobsPage() {
           </CardHeader>
           <CardContent>
             <SemanticSearch />
+          </CardContent>
+        </Card>
+      )}
+
+      {showSave && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Salvează căutarea</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SaveSearchForm
+              filters={Object.fromEntries(params.entries())}
+              onDone={() => setShowSave(false)}
+            />
           </CardContent>
         </Card>
       )}
