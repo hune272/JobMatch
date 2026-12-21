@@ -80,8 +80,25 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
   folosește un text fix construit din date.
 - `GET /matches/:jobId` răspunde 404 cât timp scorul nu e calculat (și îl pune în coadă).
 
+## Abateri față de specificație în M4
+
+- Resursele de învățat sunt doar linkuri spre documentația oficială, dintr-o listă scrisă de mână
+  (`SKILL_DOCS`, ~90 de skilluri); modelul local nu are voie să scrie linkuri, ca să nu inventeze
+  adrese. Pentru skillurile fără intrare nu apare niciun link.
+- „Deblochează” numără joburile unde skillul e singura cerință obligatorie lipsă.
+- Sugestiile de adaptare a CV-ului: ce skilluri și ce experiență / proiecte să pui în față se
+  calculează din profil (fără LLM); modelul scrie doar 2–4 sfaturi, verificate (nu are voie să-ți
+  spună să treci în CV un skill pe care nu îl ai). Nu se folosește încă vector store-ul pe bucăți
+  din profil: profilul e mic și încape întreg în prompt.
+- Un skill marcat „am învățat” intră în profil doar când apeși „Adaugă în profil” și confirmi.
+- Alertele căutărilor salvate: se salvează frecvența și se arată câte joburi noi a găsit fiecare
+  căutare; trimiterea pe e-mail vine în M5.
+- Planurile și sugestiile rulează pe aceeași coadă LLM ca explicațiile (concurență 1), înaintea
+  extragerii de cerințe.
+
 ## Încă lipsesc (planificate)
 
+- Trimiterea alertelor pe e-mail pentru căutările salvate – M5.
 - Loguri Pino (acum loggerul implicit Nest) – M5, odată cu deploy-ul.
 - `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date – M5.
 - Build de imagini Docker în CI și teste e2e Playwright – M5.
