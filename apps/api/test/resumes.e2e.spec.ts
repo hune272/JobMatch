@@ -9,6 +9,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  ENRICH_QUEUE,
+  MATCH_ALL_JOB,
+  MATCH_QUEUE,
   ParsedResumeSchema,
   ProfileSchema,
   RESUME_PARSE_JOB,
@@ -20,6 +23,9 @@ import { AuthModule } from '../src/auth/auth.module';
 import { ResumesModule } from '../src/resumes/resumes.module';
 import { User } from '../src/users/user.schema';
 import { Resume } from '../src/resumes/resume.schema';
+import { Match } from '../src/matches/match.schema';
+import { EMBEDDER } from '../src/matches/embedder';
+import { Job } from '../src/jobs/job.schema';
 import { FakeModel } from './support/fake-model';
 
 const EMAIL = 'test@jobmatch.local';
@@ -32,6 +38,7 @@ describe('resumes (e2e)', () => {
   let uploads: string;
   const resumes = new FakeModel();
   const queue = { add: jest.fn().mockResolvedValue({ id: '1' }) };
+  const matchQueue = { add: jest.fn().mockResolvedValue({ id: '2' }) };
 
   beforeAll(async () => {
     uploads = await mkdtemp(join(tmpdir(), 'jobmatch-uploads-'));
@@ -59,6 +66,16 @@ describe('resumes (e2e)', () => {
       .useValue(resumes)
       .overrideProvider(getQueueToken(RESUME_QUEUE))
       .useValue(queue)
+      .overrideProvider(getQueueToken(MATCH_QUEUE))
+      .useValue(matchQueue)
+      .overrideProvider(getQueueToken(ENRICH_QUEUE))
+      .useValue({ add: jest.fn() })
+      .overrideProvider(getModelToken(Match.name))
+      .useValue(new FakeModel())
+      .overrideProvider(getModelToken(Job.name))
+      .useValue(new FakeModel())
+      .overrideProvider(EMBEDDER)
+      .useValue({ embed: jest.fn() })
       .compile();
     app = mod.createNestApplication();
     await app.init();
@@ -181,6 +198,12 @@ describe('resumes (e2e)', () => {
     // 4. Confirm: becomes the active profile.
     const confirmed = await api().post(`/resumes/${resume.id}/confirm`).expect(200);
     expect(confirmed.body.status).toBe('confirmed');
+    // every score is recomputed for the new profile
+    expect(matchQueue.add).toHaveBeenCalledWith(
+      MATCH_ALL_JOB,
+      { reason: 'profile' },
+      expect.any(Object),
+    );
     const profile = ProfileSchema.parse((await api().get('/me/profile').expect(200)).body);
     expect(profile.resume?.id).toBe(resume.id);
     expect(profile.preferences.cities).toEqual(['Cluj-Napoca', 'Remote']);
@@ -209,6 +232,11 @@ describe('resumes (e2e)', () => {
       minSalary: 4000,
       cities: ['Cluj-Napoca', 'Remote'],
     });
+    expect(matchQueue.add).toHaveBeenLastCalledWith(
+      MATCH_ALL_JOB,
+      { reason: 'preferences' },
+      expect.any(Object),
+    );
     await api()
       .patch('/me/preferences')
       .send({ workMode: ['moon'] })

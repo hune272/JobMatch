@@ -203,6 +203,12 @@ export const JobListResponseSchema = z.object({
 });
 export type JobListResponse = z.infer<typeof JobListResponseSchema>;
 
+/** POST /jobs/search/semantic: closest jobs first, with the cosine similarity (−1…1). */
+export const SemanticSearchResponseSchema = z.object({
+  items: z.array(JobSummarySchema.extend({ similarity: z.number() })),
+});
+export type SemanticSearchResponse = z.infer<typeof SemanticSearchResponseSchema>;
+
 // ---------------------------------------------------------------------------------------------
 // Manual import
 // ---------------------------------------------------------------------------------------------

@@ -13,7 +13,10 @@ import {
   type JobListQuery,
   type JobListResponse,
   type JobSummary,
+  type SemanticSearch,
+  type SemanticSearchResponse,
 } from '@jobmatch/shared';
+import { MatchesService } from '../matches/matches.service';
 import { Job, JobDocument } from './job.schema';
 import { buildJobQuery } from './job-query';
 
@@ -61,11 +64,40 @@ export class JobsService {
   constructor(
     @InjectModel(Job.name) private readonly jobs: Model<Job>,
     @InjectQueue(ENRICH_QUEUE) private readonly enrichQueue: Queue,
+    private readonly matches: MatchesService,
   ) {}
 
-  async list(query: JobListQuery): Promise<JobListResponse> {
+  /**
+   * Filters as in buildJobQuery. With minScore or sort=score only scored jobs are listed (best
+   * first for sort=score). Every item carries your score when there is one.
+   */
+  async list(userId: string, query: JobListQuery): Promise<JobListResponse> {
     const { filter, sort, skip, limit } = buildJobQuery(query);
-    const [total, docs] = await Promise.all([
+    const byScore = query.sort === 'score' || query.minScore !== undefined;
+    let total: number;
+    let docs: JobLike[];
+    if (byScore) {
+      const ranked = await this.matches.ranked(userId, query.minScore ?? 0);
+      const rank = new Map(ranked.map((r, i) => [r.jobId, i]));
+      filter._id = { $in: ranked.map((r) => new Types.ObjectId(r.jobId)) };
+      if (query.sort === 'score') {
+        const ids = (await this.jobs.find(filter).select('_id').lean().exec()).map((d) =>
+          String(d._id),
+        );
+        ids.sort((x, y) => rank.get(x)! - rank.get(y)!);
+        total = ids.length;
+        const page = ids.slice(skip, skip + limit);
+        const found = await this.jobs
+          .find({ _id: { $in: page.map((id) => new Types.ObjectId(id)) } })
+          .select('-description')
+          .lean()
+          .exec();
+        const byId = new Map(found.map((d) => [String(d._id), d as JobLike]));
+        docs = page.map((id) => byId.get(id)).filter((d): d is JobLike => !!d);
+        return this.withScores(userId, docs, total, query);
+      }
+    }
+    [total, docs] = await Promise.all([
       this.jobs.countDocuments(filter).exec(),
       this.jobs
         .find(filter)
@@ -74,13 +106,44 @@ export class JobsService {
         .limit(limit)
         .select('-description')
         .lean()
-        .exec(),
+        .exec() as Promise<JobLike[]>,
     ]);
+    return this.withScores(userId, docs, total, query);
+  }
+
+  private async withScores(
+    userId: string,
+    docs: JobLike[],
+    total: number,
+    query: JobListQuery,
+  ): Promise<JobListResponse> {
+    const scores = await this.matches.briefs(
+      userId,
+      docs.map((d) => String(d._id)),
+    );
     return {
-      items: docs.map((d) => toJobSummary(d as JobLike)),
+      items: docs.map((d) => compact({ ...toJobSummary(d), match: scores.get(String(d._id)) })),
       total,
       page: query.page,
       pageSize: query.pageSize,
+    };
+  }
+
+  /** Closest jobs to a text, or to your profile when there is no text. */
+  async semantic(userId: string, body: SemanticSearch): Promise<SemanticSearchResponse> {
+    const hits = await this.matches.semantic(userId, body);
+    const scores = await this.matches.briefs(
+      userId,
+      hits.map((h) => String(h.doc._id)),
+    );
+    return {
+      items: hits.map(({ doc, similarity }) =>
+        compact({
+          ...toJobSummary(doc as JobLike),
+          match: scores.get(String(doc._id)),
+          similarity,
+        }),
+      ),
     };
   }
 

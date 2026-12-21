@@ -21,12 +21,16 @@ import {
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ResumesService, type UploadedCv } from './resumes.service';
+import { MatchesService } from '../matches/matches.service';
 
 @ApiTags('resumes')
 @ApiBearerAuth()
 @Controller('resumes')
 export class ResumesController {
-  constructor(private readonly resumes: ResumesService) {}
+  constructor(
+    private readonly resumes: ResumesService,
+    private readonly matches: MatchesService,
+  ) {}
 
   /** Multipart upload, field "file": PDF or DOCX, max 5 MB (bigger → 413). Kept in memory. */
   @Post()
@@ -67,9 +71,12 @@ export class ResumesController {
     return this.resumes.updateParsed(user.id, id, body);
   }
 
+  /** Makes this version the active profile; every score is recomputed for it. */
   @Post(':id/confirm')
   @HttpCode(200)
-  confirm(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<Resume> {
-    return this.resumes.confirm(user.id, id);
+  async confirm(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<Resume> {
+    const resume = await this.resumes.confirm(user.id, id);
+    await this.matches.recompute('profile');
+    return resume;
   }
 }

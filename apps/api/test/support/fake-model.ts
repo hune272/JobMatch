@@ -6,11 +6,20 @@ import { Types } from 'mongoose';
  */
 type Doc = Record<string, unknown> & { _id: Types.ObjectId };
 
+const get = (doc: Doc, path: string): unknown =>
+  path.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], doc);
+
 function matches(doc: Doc, filter: Record<string, unknown>): boolean {
   return Object.entries(filter).every(([key, cond]) => {
-    const value = doc[key];
-    if (cond && typeof cond === 'object' && '$ne' in (cond as object)) {
-      return String(value) !== String((cond as { $ne: unknown }).$ne);
+    const value = get(doc, key);
+    if (cond instanceof RegExp) return typeof value === 'string' && cond.test(value);
+    if (cond && typeof cond === 'object' && !(cond instanceof Types.ObjectId)) {
+      const ops = cond as Record<string, unknown>;
+      if ('$ne' in ops) return String(value) !== String(ops.$ne);
+      if ('$exists' in ops) return (value !== undefined && value !== null) === ops.$exists;
+      if ('$in' in ops) return (ops.$in as unknown[]).some((x) => String(x) === String(value));
+      if ('$nin' in ops) return !(ops.$nin as unknown[]).some((x) => String(x) === String(value));
+      if ('$gte' in ops) return (value as number) >= (ops.$gte as number);
     }
     if (Array.isArray(value)) return value.some((v) => String(v) === String(cond));
     return String(value) === String(cond);
@@ -19,6 +28,8 @@ function matches(doc: Doc, filter: Record<string, unknown>): boolean {
 
 class FakeQuery<T> {
   private sortSpec?: [string, number];
+  private skipN = 0;
+  private limitN?: number;
   constructor(private readonly run: (sort?: [string, number]) => T) {}
   sort(spec: Record<string, number>) {
     this.sortSpec = Object.entries(spec)[0] as [string, number];
@@ -27,11 +38,24 @@ class FakeQuery<T> {
   select() {
     return this;
   }
+  skip(n: number) {
+    this.skipN = n;
+    return this;
+  }
+  limit(n: number) {
+    this.limitN = n;
+    return this;
+  }
   lean() {
     return this;
   }
   async exec() {
-    return this.run(this.sortSpec);
+    const result = this.run(this.sortSpec);
+    if (!Array.isArray(result)) return result;
+    return result.slice(
+      this.skipN,
+      this.limitN === undefined ? undefined : this.skipN + this.limitN,
+    );
   }
 }
 
@@ -84,6 +108,11 @@ export class FakeModel {
 
   countDocuments(filter: Record<string, unknown> = {}) {
     return new FakeQuery(() => this.docs.filter((d) => matches(d, filter)).length);
+  }
+
+  /** Atlas-only stages ($vectorSearch) are not available here, like on a plain MongoDB. */
+  aggregate() {
+    return { exec: async () => Promise.reject(new Error('aggregate not supported by FakeModel')) };
   }
 
   findById(id: unknown) {
