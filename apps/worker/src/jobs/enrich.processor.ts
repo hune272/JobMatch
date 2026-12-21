@@ -1,0 +1,143 @@
+import { Inject, Logger } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { Model } from 'mongoose';
+import {
+  ENRICH_QUEUE,
+  JOB_ENRICH_JOB,
+  JOB_IMPORT_JOB,
+  JobRefSchema,
+  compact,
+  detectSeniority,
+  extractSkillsFromText,
+  flatText,
+  jobFingerprint,
+  parseLocation,
+} from '@jobmatch/shared';
+import { AI_PROVIDER, type AiProvider } from '../ai/ai-provider';
+import { HttpClient } from './http/http-client';
+import { pageMainText } from './http/html';
+import { JobExtractor, toWorkMode } from './job-extractor';
+import { JobEntity } from './models/job.model';
+import { jobEmbeddingText } from './relevance';
+
+const message = (err: unknown) => ((err as Error)?.message ?? String(err)).slice(0, 500);
+
+/** LLM work, one job at a time: requirements of collected jobs and manual imports. */
+@Processor(ENRICH_QUEUE, { concurrency: 1, lockDuration: 300_000 })
+export class EnrichProcessor extends WorkerHost {
+  private readonly log = new Logger(EnrichProcessor.name);
+  private readonly extractor: JobExtractor;
+
+  constructor(
+    @InjectModel(JobEntity.name) private readonly jobs: Model<JobEntity>,
+    @Inject(AI_PROVIDER) private readonly ai: AiProvider,
+    private readonly http: HttpClient,
+  ) {
+    super();
+    this.extractor = new JobExtractor(ai);
+  }
+
+  async process(job: Job) {
+    const { jobId } = JobRefSchema.parse(job.data);
+    if (job.name === JOB_ENRICH_JOB) return this.enrich(jobId);
+    if (job.name === JOB_IMPORT_JOB) return this.import(jobId);
+  }
+
+  private async enrich(jobId: string) {
+    const doc = await this.jobs.findById(jobId).exec();
+    if (!doc || doc.enrichment === 'llm') return;
+    const started = Date.now();
+    try {
+      const { requirements, dropped } = await this.extractor.requirements(
+        doc.title,
+        doc.description,
+      );
+      const skills = [...new Set([...requirements.must, ...requirements.nice, ...doc.skills])];
+      await this.jobs.updateOne(
+        { _id: doc._id },
+        {
+          requirements: compact(requirements),
+          skills,
+          enrichment: 'llm',
+          ...(!doc.seniority && requirements.seniority
+            ? { seniority: requirements.seniority }
+            : {}),
+        },
+      );
+      this.log.log(
+        `Requirements for "${doc.title}" (${doc.company}) in ${((Date.now() - started) / 1000).toFixed(1)}s: ` +
+          `must ${requirements.must.length}, nice ${requirements.nice.length}` +
+          `${dropped.length ? `, dropped (not in text): ${dropped.join(', ')}` : ''}`,
+      );
+    } catch (err) {
+      await this.jobs.updateOne({ _id: doc._id }, { enrichment: 'failed' });
+      this.log.warn(`Requirements for ${jobId} failed: ${message(err)}`);
+    }
+  }
+
+  /** Manual import: pasted text, or the page fetched from the URL (robots.txt respected). */
+  private async import(jobId: string) {
+    const doc = await this.jobs.findById(jobId).exec();
+    if (!doc || doc.importStatus !== 'importing') return;
+    try {
+      let text = doc.description;
+      if (!text && doc.url) {
+        text = pageMainText(await this.http.getText(doc.url, { ttlSec: 0 }));
+      }
+      if (text.length < 80)
+        throw new Error('Pagina nu conține textul jobului; lipește textul manual');
+      const { posting, requirements } = await this.extractor.posting(text);
+      const location = parseLocation(posting.location, { mode: toWorkMode(posting.workMode) });
+      const skills = [
+        ...new Set([...requirements.must, ...requirements.nice, ...extractSkillsFromText(text)]),
+      ];
+      const embedding = await this.ai
+        .embed(jobEmbeddingText({ ...posting, skills, description: text }))
+        .catch(() => undefined);
+      await this.jobs.updateOne(
+        { _id: doc._id },
+        {
+          title: posting.title,
+          company: posting.company,
+          companyKey: flatText(posting.company),
+          location,
+          description: text,
+          requirements: compact(requirements),
+          skills,
+          seniority: requirements.seniority ?? detectSeniority(posting.title),
+          fingerprint: jobFingerprint(posting.company, posting.title, location.city),
+          enrichment: 'llm',
+          importStatus: 'ready',
+          ...(embedding ? { embedding } : {}),
+        },
+      );
+      this.log.log(`Imported "${posting.title}" at ${posting.company}`);
+    } catch (err) {
+      await this.jobs.updateOne(
+        { _id: doc._id },
+        { importStatus: 'failed', importError: message(err) },
+      );
+      this.log.warn(`Import ${jobId} failed: ${message(err)}`);
+    }
+  }
+
+  /** Stalled or crashed jobs: do not leave an import "importing" or a job "pending" forever. */
+  @OnWorkerEvent('failed')
+  async onFailed(job: Job | undefined, err: Error) {
+    const ref = JobRefSchema.safeParse(job?.data);
+    if (!ref.success) return;
+    if (job?.name === JOB_IMPORT_JOB) {
+      await this.jobs.updateOne(
+        { _id: ref.data.jobId, importStatus: 'importing' },
+        { importStatus: 'failed', importError: `Job eșuat: ${err.message}`.slice(0, 500) },
+      );
+    } else {
+      await this.jobs.updateOne(
+        { _id: ref.data.jobId, enrichment: 'pending' },
+        { enrichment: 'failed' },
+      );
+    }
+  }
+}

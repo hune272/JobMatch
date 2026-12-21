@@ -140,7 +140,7 @@ Ponderile stau în config.
 
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
 - [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
-- [ ] **M2 · Colectare joburi** – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
+- [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
 - [ ] **M3 · Scor de potrivire** – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
 - [ ] **M4 · Recomandări** – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
 - [ ] **M5 · Publicare** – deploy + manifeste K8s, alerte email, teste e2e, demo
@@ -173,6 +173,32 @@ Ce conține M1:
 - **Web**: Onboarding cu drag & drop și starea parsării, Profil editabil (skilluri pe categorii cu
   dovada din CV, experiență, proiecte, educație, limbi, roluri), Setări cu preferințele.
 - Pe CPU (Docker Desktop, fără GPU) un CV de o pagină se parsează în ~4–6 minute.
+
+Ce conține M2:
+
+- **Conectori** pentru job board-urile publice Greenhouse, Lever (SUA și UE), Ashby, SmartRecruiters
+  și Recruitee, câte unul per companie urmărită, plus Arbeitnow, Remotive (cu link înapoi și numele
+  sursei pe fiecare job) și Jooble (doar cu `JOOBLE_API_KEY`). Toate trec printr-un singur client HTTP:
+  User-Agent care identifică aplicația, pauză între cereri pe același site, cache în Redis (6h) și
+  robots.txt respectat. Remotive și SmartRecruiters interzic API-ul în robots.txt, așa că sunt oprite
+  implicit; `STRICT_ROBOTS=false` în `.env` le pornește (vezi `docs/spec.md`).
+- **Companii urmărite** (`POST /companies/follow` cu nume sau link de cariere): worker-ul găsește
+  ATS-ul din link, din linkurile de pe pagina de cariere sau încercând numele firmei la fiecare ATS.
+- **Ingest**: normalizare la un format comun, skilluri găsite cu taxonomia, deduplicare după
+  companie + titlu + oraș și după similaritatea embeddings (`bge-m3`), joburile închise marcate
+  expirate (nu șterse). Joburile potrivite preferințelor (rol tehnic, nu senior, Cluj / România /
+  remote) trec prin `qwen2.5:7b` pentru cerințe: must-have, nice-to-have, ani, nivel, limbi.
+- **Programare**: toate sursele rulează la 6 ore (BullMQ job scheduler), plus „Rulează acum” din
+  Setări; fiecare rulare e salvată în `sourceRuns`.
+- **Import manual** (`POST /jobs/import`): link sau text lipit. Pentru LinkedIn, eJobs și BestJobs
+  aplicația nu accesează pagina: lipești textul.
+- **API**: `GET /jobs` cu filtrele din specificație (`q`, `city`, `remote`, `seniority`,
+  `skills`, `source`, `company`, `postedAfter`, `sort`, `page`), `GET /jobs/:id`,
+  `GET /sources`, `POST /sources/:name/run`, `GET /sources/runs`, `GET /companies`.
+- **Web**: Joburi (filtre în stânga, păstrate în URL, import), Detaliu job (cerințe, descriere, link
+  spre original), Setări (companii urmărite, surse și ultima rulare).
+- Pe CPU, embeddings durează ~1,5 s per job nou, iar cerințele cu LLM ~2–3 minute per job; de aceea
+  LLM-ul rulează doar pe joburile care ți se potrivesc.
 
 ## Rulare locală (Windows)
 

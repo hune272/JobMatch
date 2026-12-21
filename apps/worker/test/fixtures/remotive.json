@@ -1,0 +1,15 @@
+{
+  "job-count": 1,
+  "jobs": [
+    {
+      "id": 3001,
+      "url": "https://remotive.com/remote-jobs/software-development/junior-python-developer-3001",
+      "title": "Junior Python Developer",
+      "company_name": "Remote Example",
+      "publication_date": "2026-12-18T17:17:18",
+      "candidate_required_location": "Europe",
+      "salary": "",
+      "description": "<p>Python, Django and REST APIs.</p>"
+    }
+  ]
+}

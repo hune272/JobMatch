@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { CATEGORY_LABELS, LEVEL_LABELS } from '@/lib/labels';
+import { CATEGORY_LABELS, LEVEL_LABELS, yearsText } from '@/lib/labels';
 
 const normalizer = new SkillNormalizer();
 const lines = (s: string) =>
@@ -208,8 +208,8 @@ function SkillsSection({
                     </option>
                   ))}
                 </Select>
-                {s.years !== undefined && (
-                  <span className="text-xs text-muted-foreground">{s.years} ani</span>
+                {!!s.years && (
+                  <span className="text-xs text-muted-foreground">{yearsText(s.years)}</span>
                 )}
                 <span
                   className="cursor-help rounded-full border border-border px-2 text-xs text-muted-foreground"

@@ -40,6 +40,30 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 - Ollama rulează cu `OLLAMA_MAX_LOADED_MODELS=1`: în VM-ul Docker (~8 GB) LLM-ul și modelul de
   embeddings nu încap împreună.
 
+## Abateri față de specificație în M2
+
+- robots.txt se respectă implicit peste tot (`STRICT_ROBOTS=true`). Remotive și SmartRecruiters
+  interzic `/api/` în robots.txt pentru crawlere, deși documentația lor invită dezvoltatorii să
+  folosească API-ul, așa că sunt **oprite implicit** (în Setări apar cu motivul). Cu
+  `STRICT_ROBOTS=false` le poți porni: atunci pentru API-urile publice documentate se aplică
+  termenii API-ului, iar paginile web (pagina de cariere, importul unui link) respectă în continuare
+  robots.txt.
+- Remotive: cel mult o cerere la 6 ore (termenii lor: max. 4 pe zi), link înapoi și „via Remotive”
+  pe fiecare job.
+- Cerințele cu LLM se extrag doar pentru joburile relevante (rol tehnic, nu senior / lead, Cluj,
+  România sau remote; orice loc în „modul extins”). Celelalte au doar skillurile găsite cu taxonomia.
+  Motivul: ~2–3 minute per job pe CPU.
+- Joburile de la agregatoare fără niciun skill tehnic cunoscut nu se salvează (Arbeitnow are multe
+  joburi din alte domenii).
+- Deduplicarea după embeddings cere și același oraș (o firmă publică adesea același rol în mai
+  multe orașe).
+- Joburile de la agregatoare se marchează expirate după 14 zile în care nu mai apar; cele din ATS,
+  când dispar de pe board.
+- `GET /jobs` nu are încă `minScore` și sortarea după scor (vin cu scorul, în M3);
+  `POST /jobs/search/semantic` vine tot în M3.
+- `POST /jobs/import` răspunde 202, iar starea importului se vede în `GET /jobs/:id`
+  (`importStatus`).
+
 ## Încă lipsesc (planificate)
 
 - Loguri Pino (acum loggerul implicit Nest) – M5, odată cu deploy-ul.

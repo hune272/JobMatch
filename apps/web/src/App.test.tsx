@@ -51,7 +51,7 @@ it('redirects a protected route to /login when not logged in', () => {
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 });
 
-it('shows the layout with the 8 screens when logged in', async () => {
+it('shows the layout with the screens in the sidebar when logged in', async () => {
   localStorage.setItem(
     'jobmatch.auth',
     JSON.stringify({ accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresIn: 900 }),
@@ -62,7 +62,8 @@ it('shows the layout with the 8 screens when logged in', async () => {
   });
   renderAt('/tracker');
   const nav = screen.getByRole('navigation', { name: 'Navigare principală' });
-  expect(nav.querySelectorAll('a')).toHaveLength(8);
+  // 8 screens; "Detaliu job" opens from the job list, so it has no sidebar link.
+  expect(nav.querySelectorAll('a')).toHaveLength(7);
   expect(screen.getByRole('heading', { name: 'Tracker' })).toBeInTheDocument();
   expect(await screen.findByText('eu@jobmatch.local')).toBeInTheDocument();
 });

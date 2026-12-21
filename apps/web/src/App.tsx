@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth/RequireAuth';
 import { AppLayout } from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
+import JobDetailPage from './pages/JobDetailPage';
+import JobsPage from './pages/JobsPage';
 import OnboardingPage from './pages/OnboardingPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import ProfilePage from './pages/ProfilePage';
@@ -13,6 +15,8 @@ import { SCREENS } from './screens';
 const PAGES: Record<string, ComponentType> = {
   onboarding: OnboardingPage,
   profil: ProfilePage,
+  joburi: JobsPage,
+  'joburi/:id': JobDetailPage,
   setari: SettingsPage,
 };
 

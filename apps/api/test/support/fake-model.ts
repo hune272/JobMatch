@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 
 /**
  * A small in-memory stand-in for a Mongoose model: supports exactly the query shapes the
- * services use (equality filters, $ne, sort by one field, select/lean as no-ops, save()).
+ * services use (equality filters, array contains, $ne, $addToSet / $pull, sort by one field, select/lean as no-ops, save()).
  */
 type Doc = Record<string, unknown> & { _id: Types.ObjectId };
 
@@ -12,6 +12,7 @@ function matches(doc: Doc, filter: Record<string, unknown>): boolean {
     if (cond && typeof cond === 'object' && '$ne' in (cond as object)) {
       return String(value) !== String((cond as { $ne: unknown }).$ne);
     }
+    if (Array.isArray(value)) return value.some((v) => String(v) === String(cond));
     return String(value) === String(cond);
   });
 }
@@ -81,6 +82,10 @@ export class FakeModel {
     );
   }
 
+  countDocuments(filter: Record<string, unknown> = {}) {
+    return new FakeQuery(() => this.docs.filter((d) => matches(d, filter)).length);
+  }
+
   findById(id: unknown) {
     return this.findOne({ _id: id });
   }
@@ -95,7 +100,17 @@ export class FakeModel {
     for (const [key, value] of Object.entries(update)) {
       if (key === '$unset') Object.keys(value as object).forEach((k) => delete doc[k]);
       else if (key === '$set') Object.assign(doc, value);
-      else doc[key] = value;
+      else if (key === '$addToSet') {
+        for (const [k, v] of Object.entries(value as object)) {
+          const list = (doc[k] as unknown[]) ?? [];
+          if (!list.some((x) => String(x) === String(v))) list.push(v);
+          doc[k] = list;
+        }
+      } else if (key === '$pull') {
+        for (const [k, v] of Object.entries(value as object)) {
+          doc[k] = ((doc[k] as unknown[]) ?? []).filter((x) => String(x) !== String(v));
+        }
+      } else doc[key] = value;
     }
   }
 

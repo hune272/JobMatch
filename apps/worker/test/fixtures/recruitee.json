@@ -1,0 +1,27 @@
+{
+  "offers": [
+    {
+      "id": 99001,
+      "title": "Data Engineer",
+      "status": "published",
+      "careers_url": "https://acme.recruitee.com/o/data-engineer",
+      "company_name": "Acme Data",
+      "description": "<p>Pipelines with Apache Spark and PostgreSQL.</p>",
+      "requirements": "<ul><li>Python</li></ul>",
+      "location": "Bucharest, Romania",
+      "city": "Bucharest",
+      "country": "Romania",
+      "remote": false,
+      "hybrid": false,
+      "on_site": true,
+      "published_at": "2026-12-14 10:26:39 UTC",
+      "salary": { "min": 6000, "max": 9000, "currency": "RON", "period": "month" }
+    },
+    {
+      "id": 99002,
+      "title": "Draft",
+      "status": "draft",
+      "careers_url": "https://acme.recruitee.com/o/draft"
+    }
+  ]
+}

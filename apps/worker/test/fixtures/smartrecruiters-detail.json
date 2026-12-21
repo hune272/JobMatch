@@ -1,0 +1,17 @@
+{
+  "id": "744000100",
+  "name": "Junior QA Automation Engineer",
+  "postingUrl": "https://jobs.smartrecruiters.com/AcmeCluj/744000100-junior-qa",
+  "jobAd": {
+    "sections": {
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Automate tests with Playwright and Cypress.</p>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>JavaScript</li><li>Jira</li></ul>"
+      }
+    }
+  }
+}

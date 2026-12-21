@@ -1,0 +1,254 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { getModelToken } from '@nestjs/mongoose';
+import { getQueueToken } from '@nestjs/bullmq';
+import request from 'supertest';
+import { hash } from 'bcryptjs';
+import {
+  CompanySchema,
+  COMPANY_DETECT_JOB,
+  ENRICH_QUEUE,
+  JOB_IMPORT_JOB,
+  JOBS_QUEUE,
+  JobListQuerySchema,
+  JobSchema,
+  SOURCE_RUN_JOB,
+  SourceInfoSchema,
+} from '@jobmatch/shared';
+import { AuthModule } from '../src/auth/auth.module';
+import { User } from '../src/users/user.schema';
+import { JobsModule } from '../src/jobs/jobs.module';
+import { Job } from '../src/jobs/job.schema';
+import { buildJobQuery } from '../src/jobs/job-query';
+import { CompaniesModule } from '../src/companies/companies.module';
+import { Company } from '../src/companies/company.schema';
+import { nameFromUrl } from '../src/companies/companies.service';
+import { SourceRun, SourcesModule } from '../src/sources/sources';
+import { FakeModel } from './support/fake-model';
+
+const EMAIL = 'test@jobmatch.local';
+const PASSWORD = 'correct-horse-battery';
+
+describe('buildJobQuery', () => {
+  it('defaults to active jobs that are not duplicates, newest first', () => {
+    const { filter, sort, skip, limit } = buildJobQuery(JobListQuerySchema.parse({}));
+    expect(filter).toEqual({
+      duplicateOf: { $exists: false },
+      importStatus: { $nin: ['importing', 'failed'] },
+      expired: false,
+    });
+    expect(sort).toEqual({ postedAt: -1, firstSeenAt: -1, _id: -1 });
+    expect({ skip, limit }).toEqual({ skip: 0, limit: 20 });
+  });
+
+  it('maps every filter', () => {
+    const { filter, sort, skip } = buildJobQuery(
+      JobListQuerySchema.parse({
+        q: 'backend node',
+        city: 'cluj napoca',
+        remote: 'hybrid',
+        seniority: 'junior',
+        skills: 'nodejs,React.js',
+        source: 'lever',
+        company: 'acme',
+        postedAfter: '2026-12-01',
+        includeExpired: 'true',
+        sort: 'company',
+        page: '3',
+      }),
+    );
+    expect(filter).toMatchObject({
+      $text: { $search: 'backend node' },
+      'location.mode': 'hybrid',
+      seniority: 'junior',
+      skills: { $all: ['Node.js', 'React'] },
+      source: 'lever',
+      postedAt: { $gte: new Date('2026-12-01') },
+    });
+    expect(filter.expired).toBeUndefined();
+    expect((filter['location.city'] as RegExp).test('Cluj-Napoca')).toBe(true);
+    expect((filter.company as RegExp).test('ACME Software')).toBe(true);
+    expect(sort).toEqual({ company: 1, postedAt: -1, _id: -1 });
+    expect(skip).toBe(40);
+  });
+});
+
+describe('nameFromUrl', () => {
+  it('uses the ATS token or the domain', () => {
+    expect(nameFromUrl('https://jobs.lever.co/acme-cluj')).toBe('Acme Cluj');
+    expect(nameFromUrl('https://careers.example.ro/jobs')).toBe('Example');
+  });
+});
+
+describe('jobs, companies and sources (e2e)', () => {
+  let app: INestApplication;
+  let token: string;
+  const jobs = new FakeModel();
+  const companies = new FakeModel();
+  const runs = new FakeModel();
+  const enrichQueue = { add: jest.fn().mockResolvedValue({ id: '1' }) };
+  const jobsQueue = { add: jest.fn().mockResolvedValue({ id: '2' }) };
+
+  beforeAll(async () => {
+    const users = new FakeModel([{ email: EMAIL, passwordHash: await hash(PASSWORD, 4) }]);
+    const mod = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ JWT_ACCESS_SECRET: 'test-access', JWT_REFRESH_SECRET: 'test-refresh' })],
+        }),
+        AuthModule,
+        JobsModule,
+        CompaniesModule,
+        SourcesModule,
+      ],
+    })
+      .overrideProvider(getModelToken(User.name))
+      .useValue(users)
+      .overrideProvider(getModelToken(Job.name))
+      .useValue(jobs)
+      .overrideProvider(getModelToken(Company.name))
+      .useValue(companies)
+      .overrideProvider(getModelToken(SourceRun.name))
+      .useValue(runs)
+      .overrideProvider(getQueueToken(ENRICH_QUEUE))
+      .useValue(enrichQueue)
+      .overrideProvider(getQueueToken(JOBS_QUEUE))
+      .useValue(jobsQueue)
+      .compile();
+    app = mod.createNestApplication();
+    await app.init();
+    const res = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: EMAIL, password: PASSWORD });
+    token = res.body.accessToken;
+  });
+  afterAll(() => app.close());
+
+  const auth = (r: request.Test) => r.set('Authorization', `Bearer ${token}`);
+  const get = (url: string) => auth(request(app.getHttpServer()).get(url));
+  const post = (url: string) => auth(request(app.getHttpServer()).post(url));
+  const del = (url: string) => auth(request(app.getHttpServer()).delete(url));
+
+  it('requires a token', async () => {
+    await request(app.getHttpServer()).get('/companies').expect(401);
+  });
+
+  describe('POST /jobs/import', () => {
+    it('refuses LinkedIn / eJobs / BestJobs links without pasted text', async () => {
+      const res = await post('/jobs/import')
+        .send({ url: 'https://www.linkedin.com/jobs/view/123' })
+        .expect(400);
+      expect(JSON.stringify(res.body)).toMatch(/lipește textul/);
+      expect(enrichQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('accepts pasted text and queues the import', async () => {
+      const text =
+        'Junior Backend Developer at Acme, Cluj-Napoca. Node.js, NestJS, MongoDB. '.repeat(3);
+      const res = await post('/jobs/import')
+        .send({ url: 'https://www.linkedin.com/jobs/view/123', text })
+        .expect(202);
+      const job = JobSchema.parse(res.body);
+      expect(job).toMatchObject({
+        source: 'manual',
+        importStatus: 'importing',
+        description: text.trim(),
+      });
+      expect(enrichQueue.add).toHaveBeenCalledWith(
+        JOB_IMPORT_JOB,
+        { jobId: job.id },
+        expect.any(Object),
+      );
+
+      const again = await get(`/jobs/${job.id}`).expect(200);
+      expect(again.body.importStatus).toBe('importing');
+    });
+
+    it('validates the body', async () => {
+      await post('/jobs/import').send({}).expect(400);
+      await post('/jobs/import').send({ url: 'ftp://x.test/job' }).expect(400);
+      await post('/jobs/import').send({ text: 'too short' }).expect(400);
+    });
+  });
+
+  it('GET /jobs/:id → 404 for unknown or malformed ids', async () => {
+    await get('/jobs/not-an-id').expect(404);
+    await get('/jobs/64b7f0000000000000000000').expect(404);
+  });
+
+  describe('companies', () => {
+    it('follows by careers URL and queues ATS detection', async () => {
+      const res = await post('/companies/follow')
+        .send({ careersUrl: 'https://jobs.lever.co/acme-cluj' })
+        .expect(201);
+      const company = CompanySchema.parse(res.body);
+      expect(company).toMatchObject({ name: 'Acme Cluj', detectStatus: 'pending', jobCount: 0 });
+      expect(jobsQueue.add).toHaveBeenCalledWith(
+        COMPANY_DETECT_JOB,
+        { companyId: company.id },
+        expect.any(Object),
+      );
+    });
+
+    it('does not create the same company twice', async () => {
+      await post('/companies/follow').send({ name: 'ACME cluj' }).expect(201);
+      expect(companies.docs).toHaveLength(1);
+      const list = await get('/companies').expect(200);
+      expect(list.body).toHaveLength(1);
+    });
+
+    it('unfollows', async () => {
+      const id = String(companies.docs[0]._id);
+      await del(`/companies/${id}/follow`).expect(204);
+      expect((await get('/companies').expect(200)).body).toHaveLength(0);
+      await del(`/companies/${id}/follow`).expect(404);
+    });
+
+    it('needs a name or a URL', async () => {
+      await post('/companies/follow').send({}).expect(400);
+      await post('/companies/follow').send({ careersUrl: 'not a url' }).expect(400);
+    });
+  });
+
+  describe('sources', () => {
+    it('lists every source; Jooble is off without a key, robots-blocked ones by default', async () => {
+      const res = await get('/sources').expect(200);
+      const list = SourceInfoSchema.array().parse(res.body);
+      expect(list.map((s) => s.name)).toEqual([
+        'greenhouse',
+        'lever',
+        'ashby',
+        'smartrecruiters',
+        'recruitee',
+        'arbeitnow',
+        'remotive',
+        'jooble',
+      ]);
+      expect(list.find((s) => s.name === 'jooble')).toMatchObject({ enabled: false });
+      expect(list.find((s) => s.name === 'arbeitnow')).toMatchObject({
+        enabled: true,
+        kind: 'feed',
+      });
+      // robots.txt forbids their API: off unless STRICT_ROBOTS=false
+      for (const name of ['remotive', 'smartrecruiters']) {
+        expect(list.find((s) => s.name === name)).toMatchObject({
+          enabled: false,
+          disabledReason: expect.stringContaining('robots.txt'),
+        });
+      }
+    });
+
+    it('queues a manual run; unknown source → 404', async () => {
+      await post('/sources/remotive/run').expect(202);
+      expect(jobsQueue.add).toHaveBeenCalledWith(
+        SOURCE_RUN_JOB,
+        { source: 'remotive', trigger: 'manual' },
+        expect.any(Object),
+      );
+      await post('/sources/linkedin/run').expect(404);
+    });
+  });
+});

@@ -7,6 +7,9 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { ResumesModule } from './resumes/resumes.module';
 import { SkillsModule } from './skills/skills.module';
+import { JobsModule } from './jobs/jobs.module';
+import { CompaniesModule } from './companies/companies.module';
+import { SourcesModule } from './sources/sources';
 
 @Module({
   imports: [
@@ -32,6 +35,9 @@ import { SkillsModule } from './skills/skills.module';
     AuthModule,
     SkillsModule,
     ResumesModule,
+    JobsModule,
+    CompaniesModule,
+    SourcesModule,
   ],
   controllers: [HealthController],
 })

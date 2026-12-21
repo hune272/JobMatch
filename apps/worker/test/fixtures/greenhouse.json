@@ -1,0 +1,15 @@
+{
+  "jobs": [
+    {
+      "id": 4001,
+      "title": "Junior Backend Engineer (m/w/d)",
+      "absolute_url": "https://job-boards.greenhouse.io/acmecluj/jobs/4001",
+      "first_published": "2026-12-10T09:00:00-05:00",
+      "updated_at": "2026-12-15T09:00:00-05:00",
+      "location": { "name": "Cluj-Napoca, Romania" },
+      "company_name": "Acme Cluj",
+      "content": "&lt;p&gt;We build APIs with &lt;strong&gt;Node.js&lt;/strong&gt; and NestJS.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;MongoDB&lt;/li&gt;&lt;li&gt;Docker is a plus&lt;/li&gt;&lt;/ul&gt;"
+    }
+  ],
+  "meta": { "total": 1 }
+}
