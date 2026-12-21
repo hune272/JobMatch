@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { JobCard } from '@/components/JobCard';
 import { JobFilters, readFilters, type JobFilterValues } from '@/components/JobFilters';
 import { JobImportForm } from '@/components/JobImportForm';
+import { SemanticSearch } from '@/components/SemanticSearch';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useJobsApi } from '@/lib/jobs';
@@ -14,6 +15,8 @@ export default function JobsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [showImport, setShowImport] = useState(false);
+  const [showSemantic, setShowSemantic] = useState(false);
+  const recompute = useMutation({ mutationFn: () => api.recompute() });
   const filters = readFilters(params);
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
 
@@ -38,14 +41,38 @@ export default function JobsPage() {
         <div>
           <h1 className="text-2xl font-bold">Joburi</h1>
           <p className="mt-1 text-muted-foreground">
-            Joburi adunate din sursele publice și din companiile urmărite. Scorul de potrivire vine
-            în M3.
+            Joburi adunate din sursele publice și din companiile urmărite, cu scorul de potrivire
+            față de profilul tău (0–100). Verde: skilluri cerute pe care le ai; roșu: îți lipsesc.
           </p>
         </div>
-        <Button variant="outline" onClick={() => setShowImport((v) => !v)}>
-          {showImport ? 'Închide importul' : 'Importă un job'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setShowSemantic((v) => !v)}>
+            {showSemantic ? 'Închide căutarea semantică' : 'Căutare semantică'}
+          </Button>
+          <Button variant="outline" onClick={() => setShowImport((v) => !v)}>
+            {showImport ? 'Închide importul' : 'Importă un job'}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={recompute.isPending}
+            onClick={() => recompute.mutate()}
+            title="Se face singur după ce confirmi CV-ul sau schimbi preferințele"
+          >
+            {recompute.isSuccess ? 'Scorurile se recalculează…' : 'Recalculează scorurile'}
+          </Button>
+        </div>
       </div>
+
+      {showSemantic && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Căutare semantică</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SemanticSearch />
+          </CardContent>
+        </Card>
+      )}
 
       {showImport && (
         <Card>

@@ -18,6 +18,7 @@ export type JobFilterValues = Partial<
     | 'company'
     | 'postedAfter'
     | 'includeExpired'
+    | 'minScore'
     | 'sort',
     string
   >
@@ -33,6 +34,7 @@ const FIELDS = [
   'company',
   'postedAfter',
   'includeExpired',
+  'minScore',
   'sort',
 ] as const;
 
@@ -118,7 +120,16 @@ export function JobFilters({ value, onApply }: Props) {
       )}
       {field('company', 'Companie')}
       {field('postedAfter', 'Publicat după', undefined, 'date')}
-      {select('sort', 'Sortare', [['company', 'Companie']] as const, 'Cele mai noi')}
+      {field('minScore', 'Scor minim', 'ex. 60', 'number')}
+      {select(
+        'sort',
+        'Sortare',
+        [
+          ['score', 'Scor (cele mai potrivite)'],
+          ['company', 'Companie'],
+        ] as const,
+        'Cele mai noi',
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
