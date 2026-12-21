@@ -36,6 +36,13 @@ export const PARTIAL_CREDIT = [
 export const SEMANTIC_RANGE = { low: 0.35, high: 0.75 };
 
 /**
+ * Few known requirements say little: 1 of 1 matched is weaker evidence than 5 of 5. The share is
+ * pulled toward a prior as if the job had k more requirements, each worth the prior. Keyword
+ * skills (no LLM requirements) are weaker evidence still, so they get a larger k.
+ */
+export const SKILL_EVIDENCE = { prior: 0.3, kLlm: 1, kKeywords: 2 };
+
+/**
  * "must=0.5,nice=0.1,…" → weights. Unknown or invalid parts are ignored; the result is
  * re-normalized to sum to 1.
  */
@@ -232,7 +239,13 @@ function skillCoverage(required: string[], have: Set<string>, similar?: SimilarS
       missing.push(skill);
     }
   }
-  return { matched, partial, missing, ratio: required.length ? credit / required.length : 0 };
+  return {
+    matched,
+    partial,
+    missing,
+    credit,
+    ratio: required.length ? credit / required.length : 0,
+  };
 }
 
 const LEVEL_ORDER: JobSeniority[] = ['internship', 'junior', 'mid', 'senior', 'lead'];
@@ -284,14 +297,22 @@ export function computeMatch(
   const mustCov = skillCoverage(must, have, opts.similar);
   const niceCov = skillCoverage(nice, have, opts.similar);
 
-  const cos =
-    profile.embedding && job.embedding ? cosineSimilarity(profile.embedding, job.embedding) : NaN;
-  const semantic = Number.isNaN(cos)
-    ? mustCov.ratio
-    : (cos - SEMANTIC_RANGE.low) / (SEMANTIC_RANGE.high - SEMANTIC_RANGE.low);
+  const k = req?.must.length ? SKILL_EVIDENCE.kLlm : SKILL_EVIDENCE.kKeywords;
+  const tempered = must.length
+    ? (mustCov.credit + k * SKILL_EVIDENCE.prior) / (must.length + k)
+    : undefined;
 
-  const mustScore = must.length ? mustCov.ratio : semantic;
-  const niceScore = nice.length ? niceCov.ratio : mustScore;
+  const cos =
+    profile.embedding?.length && job.embedding?.length
+      ? cosineSimilarity(profile.embedding, job.embedding)
+      : NaN;
+  // Without embeddings: the skills share, else the prior (never a full mark by default).
+  const semantic = Number.isNaN(cos)
+    ? (tempered ?? SKILL_EVIDENCE.prior)
+    : (cos - SEMANTIC_RANGE.low) / (SEMANTIC_RANGE.high - SEMANTIC_RANGE.low);
+  const mustScore = tempered ?? semantic;
+  // No nice-to-have list: how close the job is overall stands in for it.
+  const niceScore = nice.length ? niceCov.ratio : semantic;
 
   const blockers: string[] = [];
   const spoken = new Set(profile.languages.map((l) => languageKey(l.name)));

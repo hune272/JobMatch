@@ -20,7 +20,8 @@ export class OllamaEmbedder implements Embedder {
       body: JSON.stringify({
         model: this.cfg.get<string>('OLLAMA_EMBED_MODEL', 'bge-m3'),
         input: text,
-        keep_alive: '10m',
+        // Short, so the LLM is not kept waiting for the one model slot.
+        keep_alive: this.cfg.get<string>('OLLAMA_EMBED_KEEP_ALIVE', '30s'),
       }),
       signal: AbortSignal.timeout(120_000),
     });

@@ -1,6 +1,6 @@
 import type { MatchResult } from '@jobmatch/shared';
 import type { AiProvider } from '../src/ai/ai-provider';
-import { MatchExplainer } from '../src/match/explainer';
+import { MatchExplainer, checkExplanation } from '../src/match/explainer';
 
 const match: MatchResult = {
   score: 72,
@@ -19,7 +19,6 @@ const input = {
   match,
   profileSkills: ['TypeScript', 'React', 'Git'],
   targetRoles: ['Frontend Developer'],
-  years: 0.3,
 };
 
 function fakeAi(answers: string[]): AiProvider & { calls: number } {
@@ -61,5 +60,42 @@ describe('MatchExplainer', () => {
     expect(res.source).toBe('template');
     expect(res.text).toContain('TypeScript, React');
     expect(res.rejected).toMatch(/JSON/);
+  });
+
+  describe('checkExplanation (answers seen from qwen2.5:7b)', () => {
+    const allowed = new Set(
+      ['TypeScript', 'React', 'Git', 'GraphQL', 'Docker'].map((x) => x.toLowerCase()),
+    );
+    const check = (text: string, over: Partial<MatchResult> = {}) =>
+      checkExplanation(text, { ...input, match: { ...match, ...over } }, allowed);
+
+    it('accepts a correct explanation', () => {
+      expect(check(ok)).toBeUndefined();
+    });
+
+    it('rejects text that switches language', () => {
+      expect(check(`${ok} 但请注意，我是一个AI。`)).toMatch(/română/);
+    });
+
+    it('rejects saying you lack what you have', () => {
+      expect(
+        check('Nu ai încă experiență cu TypeScript și React, care sunt cerințe obligatorii.'),
+      ).toMatch(/lipsește ce are: typescript, react/);
+    });
+
+    it('rejects saying you have what you lack', () => {
+      expect(check('Ai GraphQL și TypeScript, deci ești potrivit.')).toMatch(
+        /are ce îi lipsește: graphql/,
+      );
+    });
+
+    it('accepts both in one sentence', () => {
+      expect(check('Ai TypeScript și React, dar îți lipsește GraphQL.')).toBeUndefined();
+    });
+
+    it('rejects a score limit that does not exist', () => {
+      expect(check(`${ok} Experiența îți limitează scorul.`)).toMatch(/limitare/);
+      expect(check(`${ok} Scorul e limitat.`, { capped: true })).toBeUndefined();
+    });
   });
 });

@@ -17,7 +17,7 @@ export class Resume {
   /** Validated against ParsedResumeSchema before every write. */
   @Prop({ type: MongooseSchema.Types.Mixed }) parsed?: ParsedResume;
   /** bge-m3 embedding of the profile, written by the worker (used for matching in M3). */
-  @Prop({ type: [Number], select: false }) embedding?: number[];
+  @Prop({ type: [Number], select: false, default: undefined }) embedding?: number[];
   @Prop() parseMs?: number;
   @Prop() confirmedAt?: Date;
   createdAt!: Date;

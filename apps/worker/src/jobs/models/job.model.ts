@@ -39,7 +39,7 @@ export class JobEntity {
   @Prop() expiredAt?: Date;
   @Prop({ index: true }) fingerprint!: string;
   @Prop({ type: Types.ObjectId }) duplicateOf?: Types.ObjectId;
-  @Prop({ type: [Number], select: false }) embedding?: number[];
+  @Prop({ type: [Number], select: false, default: undefined }) embedding?: number[];
   @Prop({ type: String, enum: ENRICHMENT_STATES, default: 'keywords' })
   enrichment!: EnrichmentState;
   @Prop({ type: String, enum: IMPORT_STATUSES }) importStatus?: ImportStatus;

@@ -41,7 +41,7 @@ export class Job {
   @Prop() importError?: string;
   @Prop({ type: Types.ObjectId }) importedBy?: Types.ObjectId;
   /** bge-m3, written by the worker: semantic search. */
-  @Prop({ type: [Number], select: false }) embedding?: number[];
+  @Prop({ type: [Number], select: false, default: undefined }) embedding?: number[];
 }
 
 export type JobDocument = HydratedDocument<Job>;

@@ -40,7 +40,7 @@ MatchEntitySchema.index({ userId: 1, score: -1 });
 @Schema({ collection: 'skills', strict: false })
 export class SkillView {
   @Prop() canonical!: string;
-  @Prop({ type: [Number] }) embedding?: number[];
+  @Prop({ type: [Number], default: undefined }) embedding?: number[];
 }
 
 export const SkillViewSchema = SchemaFactory.createForClass(SkillView);

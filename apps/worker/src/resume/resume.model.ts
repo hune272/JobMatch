@@ -14,7 +14,7 @@ export class Resume {
   @Prop({ type: String, enum: RESUME_STATUSES }) status!: ResumeStatus;
   @Prop() error?: string;
   @Prop({ type: MongooseSchema.Types.Mixed }) parsed?: ParsedResume;
-  @Prop({ type: [Number] }) embedding?: number[];
+  @Prop({ type: [Number], default: undefined }) embedding?: number[];
   @Prop() parseMs?: number;
   @Prop() confirmedAt?: Date;
   updatedAt!: Date;

@@ -204,7 +204,7 @@ export class IngestService {
             companyKey,
             expired: false,
             duplicateOf: { $exists: false },
-            embedding: { $exists: true },
+            'embedding.0': { $exists: true },
           })
           .select({ _id: 1, 'location.city': 1, embedding: 1 })
           .lean()

@@ -8,7 +8,7 @@ export class Skill {
   @Prop({ type: String, enum: SKILL_CATEGORIES, required: true }) category!: SkillCategory;
   @Prop() escoUri?: string;
   /** Filled in M3 (skill similarity for partial credit). */
-  @Prop({ type: [Number], select: false }) embedding?: number[];
+  @Prop({ type: [Number], select: false, default: undefined }) embedding?: number[];
 }
 
 export const SkillSchema = SchemaFactory.createForClass(Skill);

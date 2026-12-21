@@ -50,7 +50,7 @@ export class OllamaProvider implements AiProvider {
       model: this.cfg.get<string>('OLLAMA_LLM_MODEL', 'qwen2.5:7b'),
       messages,
       format: schema,
-      keep_alive: '10m',
+      keep_alive: this.cfg.get<string>('OLLAMA_LLM_KEEP_ALIVE', '5m'),
       options: { temperature, num_ctx: Number(this.cfg.get('OLLAMA_NUM_CTX', 8192)) },
     });
   }
@@ -65,7 +65,9 @@ export class OllamaProvider implements AiProvider {
     const data = await this.post<{ embeddings?: number[][] }>('/api/embed', {
       model: this.cfg.get<string>('OLLAMA_EMBED_MODEL', 'bge-m3'),
       input: texts,
-      keep_alive: '10m',
+      // Short: with one model slot (OLLAMA_MAX_LOADED_MODELS=1) Ollama waits for this to expire
+      // before it loads the LLM.
+      keep_alive: this.cfg.get<string>('OLLAMA_EMBED_KEEP_ALIVE', '30s'),
     });
     const vectors = data.embeddings ?? [];
     if (vectors.length !== texts.length || vectors.some((v) => !v?.length)) {

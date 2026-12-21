@@ -45,11 +45,13 @@ describe('computeMatch', () => {
     expect(m.matched).toEqual(['TypeScript', 'React']);
     expect(m.missing).toEqual(['GraphQL']);
     expect(m.missingNice).toEqual(['Docker']);
-    expect(m.breakdown).toMatchObject({ must: 0.67, nice: 0, level: 1, location: 1, language: 1 });
-    // no embeddings: semantic falls back to the must share
-    expect(m.breakdown.semantic).toBe(0.67);
+    // 2 of 3 required, tempered toward the prior: (2 + 0.3) / (3 + 1)
+    expect(m.breakdown).toMatchObject({ must: 0.57, nice: 0, level: 1, location: 1, language: 1 });
+    // no embeddings: semantic falls back to the tempered must share
+    expect(m.breakdown.semantic).toBe(0.57);
     const w = DEFAULT_MATCH_WEIGHTS;
-    const expected = 100 * (w.must * 0.67 + w.semantic * 0.67 + w.level + w.location + w.language);
+    const expected =
+      100 * (w.must * 0.575 + w.semantic * 0.575 + w.level + w.location + w.language);
     expect(Math.abs(m.score - expected)).toBeLessThanOrEqual(1);
     expect(m.capped).toBe(false);
   });
@@ -62,8 +64,8 @@ describe('computeMatch', () => {
     });
     const without = computeMatch(profile, j, { now: NOW });
     const withSim = computeMatch(profile, j, { now: NOW, similar });
-    expect(without.breakdown.must).toBe(0);
-    expect(withSim.breakdown.must).toBe(0.7);
+    expect(without.breakdown.must).toBe(0.15); // (0 + 0.3) / 2
+    expect(withSim.breakdown.must).toBe(0.5); // (0.7 + 0.3) / 2
     expect(withSim.partial).toEqual([{ skill: 'PostgreSQL', via: 'MySQL', similarity: 0.88 }]);
     expect(withSim.missing).toEqual([]);
     expect(withSim.score).toBeGreaterThan(without.score);
@@ -102,7 +104,8 @@ describe('computeMatch', () => {
 
   it('uses keyword skills when there are no LLM requirements, and ranks level and place', () => {
     const base = job({ requirements: undefined, skills: ['TypeScript', 'Kotlin'] });
-    expect(computeMatch(profile, base, { now: NOW }).breakdown.must).toBe(0.5);
+    // keywords are weaker evidence: (1 + 2 · 0.3) / (2 + 2)
+    expect(computeMatch(profile, base, { now: NOW }).breakdown.must).toBe(0.4);
     const senior = computeMatch(profile, { ...base, seniority: 'senior' }, { now: NOW });
     expect(senior.breakdown.level).toBe(0);
     const london = computeMatch(
@@ -122,6 +125,11 @@ describe('computeMatch', () => {
     expect(remote.breakdown.location).toBe(1);
   });
 
+  it('an empty embedding counts as no embedding', () => {
+    const m = computeMatch({ ...profile, embedding: [] }, job({ embedding: [] }), { now: NOW });
+    expect(m.breakdown.semantic).toBe(0.57);
+  });
+
   it('uses the embeddings for the semantic part', () => {
     const m = computeMatch(
       { ...profile, embedding: [1, 0] },
@@ -130,6 +138,19 @@ describe('computeMatch', () => {
     );
     // cos(0.5) ≈ 0.878 → above the high end of the range
     expect(m.breakdown.semantic).toBe(1);
+  });
+
+  it('one matched keyword on an unrelated job does not make a high score', () => {
+    const sales = job({
+      title: 'Account Executive',
+      seniority: undefined,
+      requirements: undefined,
+      skills: ['Git'],
+      location: { raw: 'Remote', mode: 'remote' },
+      embedding: [0.3, Math.sqrt(1 - 0.09)],
+    });
+    const m = computeMatch({ ...profile, embedding: [1, 0] }, sales, { now: NOW });
+    expect(m.score).toBeLessThan(50);
   });
 
   it('explains without the LLM', () => {

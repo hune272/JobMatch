@@ -8,7 +8,6 @@ import {
   compact,
   computeMatch,
   cosineSimilarity,
-  experienceYears,
   parseMatchWeights,
   type MatchBreakdown,
   type MatchProfile,
@@ -23,6 +22,7 @@ import { Resume } from '../resume/resume.model';
 import { profileEmbeddingText } from '../resume/resume-parser';
 import { JobEntity } from '../jobs/models/job.model';
 import { UserView } from '../jobs/models/user.model';
+import { jobEmbeddingText } from '../jobs/relevance';
 import { MatchEntity, SkillView } from './match.model';
 import { MatchExplainer } from './explainer';
 
@@ -30,6 +30,7 @@ export const JOBS_VECTOR_INDEX = 'jobs_vector';
 const EMBEDDING_DIMENSIONS = 1024; // bge-m3
 const EMBED_BATCH = 32;
 const WRITE_BATCH = 200;
+const JOB_EMBED_BATCH = 16;
 
 interface ActiveProfile {
   userId: Types.ObjectId;
@@ -79,6 +80,16 @@ export class MatchService implements OnModuleInit {
 
   /** Atlas Vector Search index on jobs.embedding (semantic search in the API). */
   async onModuleInit() {
+    // Older jobs got embedding: [] (Mongoose's array default) when embedding failed.
+    const cleaned = await this.jobs
+      .updateMany({ embedding: { $size: 0 } }, { $unset: { embedding: 1 } })
+      .exec()
+      .catch(() => undefined);
+    if (cleaned?.modifiedCount) {
+      this.log.log(
+        `Removed ${cleaned.modifiedCount} empty job embedding(s); they are embedded again`,
+      );
+    }
     try {
       const existing = await this.jobs.collection.listSearchIndexes(JOBS_VECTOR_INDEX).toArray();
       if (existing.length) return;
@@ -149,7 +160,7 @@ export class MatchService implements OnModuleInit {
   private async ensureSkillVectors(names: string[]) {
     if (!this.skillVectors.size) {
       const stored = await this.skills
-        .find({ embedding: { $exists: true } })
+        .find({ 'embedding.0': { $exists: true } })
         .select('canonical embedding')
         .lean()
         .exec();
@@ -235,6 +246,7 @@ export class MatchService implements OnModuleInit {
       .lean()
       .exec()) as ScoredJob[];
     if (!jobs.length) return 0;
+    await this.embedMissing(jobs);
 
     const profileSkills = profile.parsed.skills.map((s) => s.canonical);
     const jobSkills = jobs.flatMap((j) => [
@@ -308,6 +320,49 @@ export class MatchService implements OnModuleInit {
     return jobs.length;
   }
 
+  /** Jobs whose embedding failed at ingest (Ollama busy): embed them now, for the semantic part. */
+  private async embedMissing(jobs: ScoredJob[]) {
+    const missing = jobs.filter((j) => !j.embedding?.length);
+    if (!missing.length) return;
+    const started = Date.now();
+    let done = 0;
+    for (let i = 0; i < missing.length; i += JOB_EMBED_BATCH) {
+      const batch = missing.slice(i, i + JOB_EMBED_BATCH);
+      const texts = await this.jobs
+        .find({ _id: { $in: batch.map((j) => j._id) } })
+        .select('title company skills description')
+        .lean()
+        .exec();
+      const byId = new Map(texts.map((t) => [String(t._id), t]));
+      try {
+        const vectors = await this.ai.embedMany(
+          batch.map((j) => {
+            const t = byId.get(String(j._id));
+            return jobEmbeddingText({
+              title: t?.title ?? j.title,
+              company: t?.company ?? '',
+              skills: t?.skills ?? j.skills,
+              description: t?.description ?? '',
+            });
+          }),
+        );
+        await Promise.all(
+          batch.map((j, k) => {
+            j.embedding = vectors[k];
+            return this.jobs.updateOne({ _id: j._id }, { embedding: vectors[k] });
+          }),
+        );
+        done += batch.length;
+      } catch (err) {
+        this.log.warn(`Job embeddings skipped (${batch.length}): ${(err as Error).message}`);
+        break;
+      }
+    }
+    this.log.log(
+      `Embedded ${done}/${missing.length} job(s) without embedding in ${Date.now() - started} ms`,
+    );
+  }
+
   // -------------------------------------------------------------------------------------------
   // Explanation
 
@@ -333,7 +388,6 @@ export class MatchService implements OnModuleInit {
       match: match as unknown as MatchResult,
       profileSkills: profile.parsed.skills.map((s) => s.canonical),
       targetRoles: profile.parsed.targetRoles,
-      years: experienceYears(profile.parsed.experience),
     });
     // Only if the score has not changed in the meantime.
     await this.matches.updateOne(
