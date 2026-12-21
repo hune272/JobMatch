@@ -20,6 +20,7 @@ function matches(doc: Doc, filter: Record<string, unknown>): boolean {
       if ('$in' in ops) return (ops.$in as unknown[]).some((x) => String(x) === String(value));
       if ('$nin' in ops) return !(ops.$nin as unknown[]).some((x) => String(x) === String(value));
       if ('$gte' in ops) return (value as number) >= (ops.$gte as number);
+      if ('$gt' in ops) return (value as number) > (ops.$gt as number);
     }
     if (Array.isArray(value)) return value.some((v) => String(v) === String(cond));
     return String(value) === String(cond);
@@ -148,6 +149,14 @@ export class FakeModel {
       const doc = this.docs.find((d) => matches(d, filter));
       if (doc) this.apply(doc, update);
       return { modifiedCount: doc ? 1 : 0 };
+    });
+  }
+
+  deleteOne(filter: Record<string, unknown>) {
+    return new FakeQuery(() => {
+      const i = this.docs.findIndex((d) => matches(d, filter));
+      if (i >= 0) this.docs.splice(i, 1);
+      return { deletedCount: i >= 0 ? 1 : 0 };
     });
   }
 

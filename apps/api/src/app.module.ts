@@ -11,6 +11,9 @@ import { JobsModule } from './jobs/jobs.module';
 import { CompaniesModule } from './companies/companies.module';
 import { SourcesModule } from './sources/sources';
 import { MatchesModule } from './matches/matches.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
+import { ApplicationsModule } from './applications/applications.module';
+import { SavedSearchesModule } from './saved-searches/saved-searches';
 
 @Module({
   imports: [
@@ -40,6 +43,9 @@ import { MatchesModule } from './matches/matches.module';
     CompaniesModule,
     SourcesModule,
     MatchesModule,
+    RecommendationsModule,
+    ApplicationsModule,
+    SavedSearchesModule,
   ],
   controllers: [HealthController],
 })
