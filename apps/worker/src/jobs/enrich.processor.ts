@@ -1,13 +1,17 @@
-import { Inject, Logger } from '@nestjs/common';
+import { Inject, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job, Queue } from 'bullmq';
 import { Model } from 'mongoose';
 import {
   ENRICH_QUEUE,
   JOB_ENRICH_JOB,
   JOB_IMPORT_JOB,
   JobRefSchema,
+  MATCH_EXPLAIN_JOB,
+  MATCH_JOBS_JOB,
+  MATCH_QUEUE,
+  MatchExplainJobSchema,
   compact,
   detectSeniority,
   extractSkillsFromText,
@@ -21,10 +25,11 @@ import { pageMainText } from './http/html';
 import { JobExtractor, toWorkMode } from './job-extractor';
 import { JobEntity } from './models/job.model';
 import { jobEmbeddingText } from './relevance';
+import { MatchService } from '../match/match.service';
 
 const message = (err: unknown) => ((err as Error)?.message ?? String(err)).slice(0, 500);
 
-/** LLM work, one job at a time: requirements of collected jobs and manual imports. */
+/** LLM work, one job at a time: requirements, manual imports and match explanations. */
 @Processor(ENRICH_QUEUE, { concurrency: 1, lockDuration: 300_000 })
 export class EnrichProcessor extends WorkerHost {
   private readonly log = new Logger(EnrichProcessor.name);
@@ -34,12 +39,18 @@ export class EnrichProcessor extends WorkerHost {
     @InjectModel(JobEntity.name) private readonly jobs: Model<JobEntity>,
     @Inject(AI_PROVIDER) private readonly ai: AiProvider,
     private readonly http: HttpClient,
+    private readonly matches: MatchService,
+    @Optional() @InjectQueue(MATCH_QUEUE) private readonly matchQueue?: Queue,
   ) {
     super();
     this.extractor = new JobExtractor(ai);
   }
 
   async process(job: Job) {
+    if (job.name === MATCH_EXPLAIN_JOB) {
+      const { userId, jobId } = MatchExplainJobSchema.parse(job.data);
+      return this.matches.explain(userId, jobId);
+    }
     const { jobId } = JobRefSchema.parse(job.data);
     if (job.name === JOB_ENRICH_JOB) return this.enrich(jobId);
     if (job.name === JOB_IMPORT_JOB) return this.import(jobId);
@@ -71,10 +82,20 @@ export class EnrichProcessor extends WorkerHost {
           `must ${requirements.must.length}, nice ${requirements.nice.length}` +
           `${dropped.length ? `, dropped (not in text): ${dropped.join(', ')}` : ''}`,
       );
+      await this.rescore(jobId);
     } catch (err) {
       await this.jobs.updateOne({ _id: doc._id }, { enrichment: 'failed' });
       this.log.warn(`Requirements for ${jobId} failed: ${message(err)}`);
     }
+  }
+
+  /** New requirements (or a new imported job): score it again. */
+  private async rescore(jobId: string) {
+    await this.matchQueue?.add(
+      MATCH_JOBS_JOB,
+      { jobIds: [jobId] },
+      { removeOnComplete: 1000, removeOnFail: 1000 },
+    );
   }
 
   /** Manual import: pasted text, or the page fetched from the URL (robots.txt respected). */
@@ -114,6 +135,7 @@ export class EnrichProcessor extends WorkerHost {
         },
       );
       this.log.log(`Imported "${posting.title}" at ${posting.company}`);
+      await this.rescore(jobId);
     } catch (err) {
       await this.jobs.updateOne(
         { _id: doc._id },
@@ -126,6 +148,11 @@ export class EnrichProcessor extends WorkerHost {
   /** Stalled or crashed jobs: do not leave an import "importing" or a job "pending" forever. */
   @OnWorkerEvent('failed')
   async onFailed(job: Job | undefined, err: Error) {
+    if (job?.name === MATCH_EXPLAIN_JOB) {
+      const data = MatchExplainJobSchema.safeParse(job.data);
+      if (data.success) await this.matches.explainFailed(data.data.userId, data.data.jobId);
+      return;
+    }
     const ref = JobRefSchema.safeParse(job?.data);
     if (!ref.success) return;
     if (job?.name === JOB_IMPORT_JOB) {

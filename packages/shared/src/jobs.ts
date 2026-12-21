@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SENIORITIES, WORK_MODES } from './resume';
+import { MatchBriefSchema } from './match-schema';
 
 // ---------------------------------------------------------------------------------------------
 // Sources
@@ -139,6 +140,8 @@ export const JobSummarySchema = z.object({
   skills: z.array(z.string()),
   expired: z.boolean(),
   importStatus: z.enum(IMPORT_STATUSES).optional(),
+  /** Your match score, once computed (M3). */
+  match: MatchBriefSchema.optional(),
 });
 export type JobSummary = z.infer<typeof JobSummarySchema>;
 
@@ -168,7 +171,7 @@ const csv = z
 
 const boolParam = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
 
-/** GET /jobs query string. minScore and sort=score come with the match score (M3). */
+/** GET /jobs query string. */
 export const JobListQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
   city: z.string().trim().max(80).optional(),
@@ -183,7 +186,9 @@ export const JobListQuerySchema = z.object({
     .refine((s) => !Number.isNaN(Date.parse(s)), 'Dată invalidă')
     .optional(),
   includeExpired: boolParam.optional(),
-  sort: z.enum(['date', 'company']).default('date'),
+  /** Only jobs scored at least this much (0–100). */
+  minScore: z.coerce.number().int().min(0).max(100).optional(),
+  sort: z.enum(['date', 'company', 'score']).default('date'),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -197,6 +202,12 @@ export const JobListResponseSchema = z.object({
   pageSize: z.number().int(),
 });
 export type JobListResponse = z.infer<typeof JobListResponseSchema>;
+
+/** POST /jobs/search/semantic: closest jobs first, with the cosine similarity (−1…1). */
+export const SemanticSearchResponseSchema = z.object({
+  items: z.array(JobSummarySchema.extend({ similarity: z.number() })),
+});
+export type SemanticSearchResponse = z.infer<typeof SemanticSearchResponseSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Manual import

@@ -2,6 +2,8 @@ import {
   CompanySchema,
   JobListResponseSchema,
   JobSchema,
+  MatchSchema,
+  SemanticSearchResponseSchema,
   SourceInfoSchema,
   SourceRunSchema,
   type Company,
@@ -9,6 +11,9 @@ import {
   type Job,
   type JobImport,
   type JobListResponse,
+  type Match,
+  type SemanticSearchInput,
+  type SemanticSearchResponse,
   type SourceInfo,
   type SourceRun,
 } from '@jobmatch/shared';
@@ -46,6 +51,20 @@ export function jobsApi(authFetch: AuthFetch) {
     },
     async import(body: JobImport): Promise<Job> {
       return JobSchema.parse(await json(await authFetch('/jobs/import', sendJson('POST', body))));
+    },
+    /** Score and breakdown; 404 (ApiError) while it is being computed. */
+    async match(jobId: string): Promise<Match> {
+      return MatchSchema.parse(
+        await json(await authFetch(`/matches/${encodeURIComponent(jobId)}`)),
+      );
+    },
+    async recompute(): Promise<void> {
+      await json(await authFetch('/matches/recompute', { method: 'POST' }));
+    },
+    async semantic(body: SemanticSearchInput): Promise<SemanticSearchResponse> {
+      return SemanticSearchResponseSchema.parse(
+        await json(await authFetch('/jobs/search/semantic', sendJson('POST', body))),
+      );
     },
     async companies(): Promise<Company[]> {
       return CompanySchema.array().parse(await json(await authFetch('/companies')));

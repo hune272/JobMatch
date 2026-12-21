@@ -12,6 +12,13 @@ import {
   JOB_IMPORT_JOB,
   JOBS_QUEUE,
   JobListQuerySchema,
+  JobListResponseSchema,
+  MATCH_ALL_JOB,
+  MATCH_EXPLAIN_JOB,
+  MATCH_JOBS_JOB,
+  MATCH_QUEUE,
+  MatchSchema,
+  SemanticSearchResponseSchema,
   JobSchema,
   SOURCE_RUN_JOB,
   SourceInfoSchema,
@@ -25,6 +32,9 @@ import { CompaniesModule } from '../src/companies/companies.module';
 import { Company } from '../src/companies/company.schema';
 import { nameFromUrl } from '../src/companies/companies.service';
 import { SourceRun, SourcesModule } from '../src/sources/sources';
+import { Match } from '../src/matches/match.schema';
+import { EMBEDDER } from '../src/matches/embedder';
+import { Resume } from '../src/resumes/resume.schema';
 import { FakeModel } from './support/fake-model';
 
 const EMAIL = 'test@jobmatch.local';
@@ -89,9 +99,14 @@ describe('jobs, companies and sources (e2e)', () => {
   const runs = new FakeModel();
   const enrichQueue = { add: jest.fn().mockResolvedValue({ id: '1' }) };
   const jobsQueue = { add: jest.fn().mockResolvedValue({ id: '2' }) };
+  const matchQueue = { add: jest.fn().mockResolvedValue({ id: '3' }) };
+  const matches = new FakeModel();
+  const resumes = new FakeModel();
+  let users: FakeModel;
+  const embedder = { embed: jest.fn().mockResolvedValue([1, 0, 0]) };
 
   beforeAll(async () => {
-    const users = new FakeModel([{ email: EMAIL, passwordHash: await hash(PASSWORD, 4) }]);
+    users = new FakeModel([{ email: EMAIL, passwordHash: await hash(PASSWORD, 4) }]);
     const mod = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
@@ -117,6 +132,14 @@ describe('jobs, companies and sources (e2e)', () => {
       .useValue(enrichQueue)
       .overrideProvider(getQueueToken(JOBS_QUEUE))
       .useValue(jobsQueue)
+      .overrideProvider(getQueueToken(MATCH_QUEUE))
+      .useValue(matchQueue)
+      .overrideProvider(getModelToken(Match.name))
+      .useValue(matches)
+      .overrideProvider(getModelToken(Resume.name))
+      .useValue(resumes)
+      .overrideProvider(EMBEDDER)
+      .useValue(embedder)
       .compile();
     app = mod.createNestApplication();
     await app.init();
@@ -249,6 +272,137 @@ describe('jobs, companies and sources (e2e)', () => {
         expect.any(Object),
       );
       await post('/sources/linkedin/run').expect(404);
+    });
+  });
+
+  describe('match scores', () => {
+    const now = new Date();
+    const breakdown = { must: 1, nice: 0.5, semantic: 0.8, level: 1, location: 1, language: 1 };
+    let ids: string[];
+
+    beforeAll(async () => {
+      jobs.docs.length = 0;
+      const base = {
+        source: 'lever',
+        url: 'https://jobs.lever.co/x/1',
+        company: 'Acme',
+        location: { raw: 'Cluj-Napoca', city: 'Cluj-Napoca', mode: 'hybrid' },
+        skills: ['TypeScript'],
+        expired: false,
+        enrichment: 'keywords',
+        firstSeenAt: now,
+        lastSeenAt: now,
+      };
+      const docs = await Promise.all(
+        [
+          { title: 'Low', postedAt: new Date('2026-12-10'), embedding: [0, 1, 0] },
+          { title: 'High', postedAt: new Date('2026-12-01'), embedding: [1, 0, 0] },
+          { title: 'Unscored', postedAt: new Date('2026-12-15'), embedding: [0.7, 0.7, 0] },
+        ].map((d) => jobs.create({ ...base, ...d })),
+      );
+      ids = docs.map((d) => String(d._id));
+      const userId = users.docs[0]._id;
+      for (const [i, score] of [
+        [0, 41],
+        [1, 88],
+      ] as const) {
+        await matches.create({
+          userId,
+          jobId: docs[i]._id,
+          resumeVersion: 1,
+          score,
+          breakdown,
+          weights: breakdown,
+          matched: ['TypeScript'],
+          partial: [],
+          missing: score > 50 ? [] : ['Kotlin'],
+          matchedNice: [],
+          missingNice: [],
+          blockers: [],
+          capped: false,
+          explanationStatus: 'none',
+          computedAt: now,
+        });
+      }
+    });
+
+    it('lists jobs with their score, best first with sort=score, and filters by minScore', async () => {
+      const all = JobListResponseSchema.parse((await get('/jobs').expect(200)).body);
+      expect(all.items.map((j) => j.title)).toEqual(['Unscored', 'Low', 'High']);
+      expect(all.items[0].match).toBeUndefined();
+      expect(all.items[1].match).toEqual({
+        score: 41,
+        matched: ['TypeScript'],
+        missing: ['Kotlin'],
+        capped: false,
+      });
+
+      const best = JobListResponseSchema.parse((await get('/jobs?sort=score').expect(200)).body);
+      expect(best.items.map((j) => [j.title, j.match?.score])).toEqual([
+        ['High', 88],
+        ['Low', 41],
+      ]);
+      expect(best.total).toBe(2);
+
+      const min = JobListResponseSchema.parse((await get('/jobs?minScore=50').expect(200)).body);
+      expect(min.items.map((j) => j.title)).toEqual(['High']);
+      await get('/jobs?minScore=101').expect(400);
+    });
+
+    it('GET /matches/:jobId returns the breakdown and asks once for the explanation', async () => {
+      const res = await get(`/matches/${ids[1]}`).expect(200);
+      const match = MatchSchema.parse(res.body);
+      expect(match).toMatchObject({ score: 88, explanationStatus: 'pending' });
+      expect(enrichQueue.add).toHaveBeenCalledWith(
+        MATCH_EXPLAIN_JOB,
+        { userId: String(users.docs[0]._id), jobId: ids[1] },
+        expect.objectContaining({ lifo: true }),
+      );
+      enrichQueue.add.mockClear();
+      await get(`/matches/${ids[1]}`).expect(200);
+      expect(enrichQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('GET /matches/:jobId → 404 and queues scoring when there is no score yet', async () => {
+      await get(`/matches/${ids[2]}`).expect(404);
+      expect(matchQueue.add).toHaveBeenCalledWith(
+        MATCH_JOBS_JOB,
+        { jobIds: [ids[2]] },
+        expect.any(Object),
+      );
+      await get('/matches/not-an-id').expect(404);
+    });
+
+    it('POST /matches/recompute queues every score', async () => {
+      await post('/matches/recompute').expect(202);
+      expect(matchQueue.add).toHaveBeenCalledWith(
+        MATCH_ALL_JOB,
+        { reason: 'manual' },
+        expect.any(Object),
+      );
+    });
+
+    it('semantic search: closest jobs to a text (exact scan without Atlas)', async () => {
+      const res = await post('/jobs/search/semantic')
+        .send({ query: 'typescript backend' })
+        .expect(200);
+      const body = SemanticSearchResponseSchema.parse(res.body);
+      expect(embedder.embed).toHaveBeenCalledWith('typescript backend');
+      expect(body.items.map((j) => j.title)).toEqual(['High', 'Unscored', 'Low']);
+      expect(body.items[0]).toMatchObject({ similarity: 1, match: { score: 88 } });
+    });
+
+    it('semantic search by profile needs a profile embedding', async () => {
+      await post('/jobs/search/semantic').send({}).expect(409);
+      await resumes.create({
+        userId: users.docs[0]._id,
+        version: 1,
+        status: 'confirmed',
+        embedding: [0, 1, 0],
+      });
+      const res = await post('/jobs/search/semantic').send({ limit: 1 }).expect(200);
+      expect(res.body.items.map((j: { title: string }) => j.title)).toEqual(['Low']);
+      await post('/jobs/search/semantic').send({ query: 'x' }).expect(400);
     });
   });
 });

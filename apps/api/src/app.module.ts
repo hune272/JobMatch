@@ -10,6 +10,7 @@ import { SkillsModule } from './skills/skills.module';
 import { JobsModule } from './jobs/jobs.module';
 import { CompaniesModule } from './companies/companies.module';
 import { SourcesModule } from './sources/sources';
+import { MatchesModule } from './matches/matches.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { SourcesModule } from './sources/sources';
     JobsModule,
     CompaniesModule,
     SourcesModule,
+    MatchesModule,
   ],
   controllers: [HealthController],
 })

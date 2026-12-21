@@ -64,9 +64,24 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 - `POST /jobs/import` răspunde 202, iar starea importului se vede în `GET /jobs/:id`
   (`importStatus`).
 
+## Abateri față de specificație în M3
+
+- Similaritatea dintre skilluri (creditul parțial) se calculează în memorie din embeddings-urile
+  salvate pe `skills`, nu cu Vector Search: sunt ~200 de nume și un singur utilizator. Indexul
+  Atlas Vector Search există pe `jobs.embedding` (căutarea semantică); embedding-ul profilului e
+  vectorul de căutare, nu are index propriu.
+- Partea de cerințe obligatorii e temperată când jobul are puține cerințe cunoscute
+  (`(potrivite + k · 0,3) / (cerințe + k)`, k = 1 cu cerințe de la LLM, 2 cu cuvinte cheie). Fără
+  listă nice-to-have, partea ei folosește similaritatea semantică.
+- Limitarea la 60 se aplică pentru o limbă cerută lipsă sau când ai cu peste o jumătate de an mai
+  puțin decât minimul cerut (anii se calculează din perioadele de experiență din CV).
+- Explicația se generează la prima deschidere a jobului (`GET /matches/:jobId` o cere și răspunde
+  cu `explanationStatus: pending`), nu pentru toate joburile; dacă modelul greșește de două ori se
+  folosește un text fix construit din date.
+- `GET /matches/:jobId` răspunde 404 cât timp scorul nu e calculat (și îl pune în coadă).
+
 ## Încă lipsesc (planificate)
 
 - Loguri Pino (acum loggerul implicit Nest) – M5, odată cu deploy-ul.
 - `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date – M5.
-- Embeddings pe colecția `skills` și indexurile Atlas Vector Search – M3.
 - Build de imagini Docker în CI și teste e2e Playwright – M5.

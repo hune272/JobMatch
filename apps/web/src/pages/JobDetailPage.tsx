@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { SOURCE_META, type Job } from '@jobmatch/shared';
 import { SourceLabel, locationText } from '@/components/JobCard';
+import { MatchPanel } from '@/components/MatchPanel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useJobsApi } from '@/lib/jobs';
@@ -147,6 +148,15 @@ export default function JobDetailPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Potrivire cu profilul tău</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <MatchPanel jobId={j.id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Cerințe extrase</CardTitle>
         </CardHeader>
         <CardContent>
@@ -164,8 +174,6 @@ export default function JobDetailPage() {
           </div>
         </CardContent>
       </Card>
-
-      <p className="text-xs text-muted-foreground">Scorul de potrivire și explicația vin în M3.</p>
     </div>
   );
 }

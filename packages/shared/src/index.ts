@@ -18,3 +18,5 @@ export * from './skills/normalize';
 export * from './jobs';
 export * from './job-text';
 export * from './skills/extract';
+export * from './match-schema';
+export * from './match';

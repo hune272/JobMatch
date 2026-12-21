@@ -10,6 +10,7 @@ import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { UsersService } from '../users/users.service';
 import { ResumesService } from './resumes.service';
+import { MatchesService } from '../matches/matches.service';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -18,6 +19,7 @@ export class ProfileController {
   constructor(
     private readonly resumes: ResumesService,
     private readonly users: UsersService,
+    private readonly matches: MatchesService,
   ) {}
 
   /** The active profile (confirmed CV, else the newest parsed one) plus preferences. */
@@ -31,10 +33,13 @@ export class ProfileController {
   }
 
   @Patch('preferences')
-  preferences(
+  /** Level and place are part of the score: every score is recomputed. */
+  async preferences(
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(PreferencesPatchSchema)) body: PreferencesPatch,
   ): Promise<Preferences> {
-    return this.users.updatePreferences(user.id, body);
+    const prefs = await this.users.updatePreferences(user.id, body);
+    await this.matches.recompute('preferences');
+    return prefs;
   }
 }

@@ -141,7 +141,7 @@ Ponderile stau în config.
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
 - [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
 - [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
-- [ ] **M3 · Scor de potrivire** – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
+- [ ] **M3 · Scor de potrivire** _(în lucru, local)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
 - [ ] **M4 · Recomandări** – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
 - [ ] **M5 · Publicare** – deploy + manifeste K8s, alerte email, teste e2e, demo
 
@@ -199,6 +199,29 @@ Ce conține M2:
   spre original), Setări (companii urmărite, surse și ultima rulare).
 - Pe CPU, embeddings durează ~1,5 s per job nou, iar cerințele cu LLM ~2–3 minute per job; de aceea
   LLM-ul rulează doar pe joburile care ți se potrivesc.
+
+Ce conține M3 (în lucru):
+
+- **Scor 0–100** după formula din specificație: 45% cerințe obligatorii, 15% nice-to-have, 20%
+  similaritate profil ↔ job (embeddings `bge-m3`), 10% nivel, 5% locație / remote, 5% limbi.
+  Ponderile se schimbă din `MATCH_WEIGHTS`. Dacă lipsește o limbă cerută sau anii de experiență
+  sunt mult sub cerință, scorul e limitat la 60.
+- **Credit parțial** pentru skilluri apropiate (ex. MySQL când ai SQL), după similaritatea
+  embeddings-urilor numelor de skilluri (salvate pe colecția `skills`).
+- Cu puține cerințe cunoscute, procentul e temperat: un singur cuvânt cheie potrivit (ex. Git la
+  un post de vânzări) nu mai înseamnă 100%.
+- **Recalculare automată** (coada `match`): după ce confirmi CV-ul sau schimbi preferințele, la
+  joburile noi și când un job primește cerințele de la LLM. Scorurile stau în colecția `matches`.
+- **Explicație** în 3–4 propoziții, scrisă de `qwen2.5:7b` când deschizi jobul, doar din profil și
+  cerințele jobului. E verificată: o tehnologie inventată, o contradicție („îți lipsește X” când ai
+  X), altă limbă sau o limitare a scorului care nu există o trimit înapoi, apoi la un text fix.
+- **API**: `GET /matches/:jobId`, `POST /matches/recompute`, `GET /jobs?minScore=&sort=score`,
+  `POST /jobs/search/semantic` (Atlas Vector Search pe `jobs.embedding`, cu un text sau cu
+  profilul tău).
+- **Web**: scorul pe fiecare job, skillurile cerute verde (le ai) / roșu (îți lipsesc), filtru de
+  scor minim și sortare după scor, căutare semantică, pe detaliu defalcarea, skillurile apropiate și
+  explicația.
+- Pe CPU: 968 de joburi se scorează în ~1 s (după embeddings), o explicație durează 20–100 s.
 
 ## Rulare locală (Windows)
 
