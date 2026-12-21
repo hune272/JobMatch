@@ -6,6 +6,7 @@ import Redis from 'ioredis';
 import {
   ENRICH_QUEUE,
   JOBS_QUEUE,
+  MATCH_QUEUE,
   PING_QUEUE,
   RESUME_QUEUE,
   isStrictRobots,
@@ -25,6 +26,9 @@ import { IngestService } from './jobs/ingest.service';
 import { SourceRunner } from './jobs/source-runner.service';
 import { IngestScheduler, JobsProcessor } from './jobs/jobs.processor';
 import { EnrichProcessor } from './jobs/enrich.processor';
+import { MatchEntity, MatchEntitySchema, SkillView, SkillViewSchema } from './match/match.model';
+import { MatchService } from './match/match.service';
+import { MatchProcessor } from './match/match.processor';
 
 const redisConnection = (cfg: ConfigService) => ({
   host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
@@ -48,6 +52,8 @@ const redisConnection = (cfg: ConfigService) => ({
       { name: CompanyEntity.name, schema: CompanyEntitySchema },
       { name: SourceRunEntity.name, schema: SourceRunEntitySchema },
       { name: UserView.name, schema: UserViewSchema },
+      { name: MatchEntity.name, schema: MatchEntitySchema },
+      { name: SkillView.name, schema: SkillViewSchema },
     ]),
     BullModule.forRootAsync({
       inject: [ConfigService],
@@ -58,6 +64,7 @@ const redisConnection = (cfg: ConfigService) => ({
       { name: RESUME_QUEUE },
       { name: JOBS_QUEUE },
       { name: ENRICH_QUEUE },
+      { name: MATCH_QUEUE },
     ),
   ],
   providers: [
@@ -80,6 +87,8 @@ const redisConnection = (cfg: ConfigService) => ({
     JobsProcessor,
     IngestScheduler,
     EnrichProcessor,
+    MatchService,
+    MatchProcessor,
   ],
 })
 export class WorkerModule {}

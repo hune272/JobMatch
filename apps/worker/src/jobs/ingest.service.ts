@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -6,6 +6,8 @@ import { Model, Types } from 'mongoose';
 import {
   ENRICH_QUEUE,
   JOB_ENRICH_JOB,
+  MATCH_JOBS_JOB,
+  MATCH_QUEUE,
   SOURCE_META,
   compact,
   detectSeniority,
@@ -52,6 +54,7 @@ export class IngestService {
     @InjectModel(UserView.name) private readonly users: Model<UserView>,
     @Inject(AI_PROVIDER) private readonly ai: AiProvider,
     @InjectQueue(ENRICH_QUEUE) private readonly enrichQueue: Queue,
+    @Optional() @InjectQueue(MATCH_QUEUE) private readonly matchQueue?: Queue,
   ) {}
 
   /** The single user's preferences (defaults when there is no user yet). */
@@ -158,6 +161,11 @@ export class IngestService {
     if (fresh.length) {
       counts.duplicates += await this.embedAndDedup(fresh);
       await this.queueEnrichment(fresh);
+      await this.matchQueue?.add(
+        MATCH_JOBS_JOB,
+        { jobIds: fresh.map(String) },
+        { removeOnComplete: 1000, removeOnFail: 1000 },
+      );
     }
     return counts;
   }
