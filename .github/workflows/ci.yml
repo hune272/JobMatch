@@ -47,6 +47,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - uses: docker/setup-buildx-action@v3
+      # Docker would create the bind-mounted .data folders as root, and the mongo
+      # container (non-root) then cannot write its key file into /data/configdb.
+      - name: Prepare writable data folders
+        run: |
+          mkdir -p .data/mongo/db .data/mongo/configdb .data/mongo/mongot .data/redis
+          chmod -R 777 .data
       - name: Build and start the stack (mongo, redis, mailpit, api, worker, web)
         run: pnpm stack:up
       - name: Install Chromium for Playwright
