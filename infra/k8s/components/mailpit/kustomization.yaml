@@ -1,0 +1,14 @@
+# Catches every e-mail (alerts) instead of sending it: for local clusters only.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - mailpit.yaml
+patches:
+  - target: { kind: ConfigMap, name: jobmatch-config }
+    patch: |-
+      - op: add
+        path: /data/SMTP_HOST
+        value: mailpit
+      - op: add
+        path: /data/SMTP_PORT
+        value: '1025'

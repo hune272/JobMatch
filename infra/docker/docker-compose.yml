@@ -42,3 +42,64 @@ services:
     volumes:
       - ../../.data/ollama:/root/.ollama
     restart: unless-stopped
+  mailpit:
+    # Catches every e-mail locally (saved-search alerts): web UI on http://localhost:8025
+    # Pinned: Mailpit 1.35.1
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ['1025:1025', '8025:8025']
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------------------------------
+  # The whole app from the Dockerfile at the repo root (profile "app"):
+  #   docker compose -f infra/docker/docker-compose.yml --profile app up -d --build
+  # then http://localhost:8080. Without --profile ollama, set AI_PROVIDER=mock in .env.
+  api:
+    profiles: ['app']
+    build: { context: ../.., target: api }
+    image: ghcr.io/hune272/jobmatch-api:local
+    # Another file (e.g. a demo with AI_PROVIDER=mock and its own MONGODB_DB): JOBMATCH_ENV_FILE=...
+    env_file: ${JOBMATCH_ENV_FILE:-../../.env}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      REDIS_HOST: redis
+      OLLAMA_URL: http://ollama:11434
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      UPLOADS_DIR: /data/uploads
+    volumes:
+      # Named volume: keeps the image's owner (user node) on Linux too.
+      - uploads:/data/uploads
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+  worker:
+    profiles: ['app']
+    build: { context: ../.., target: worker }
+    image: ghcr.io/hune272/jobmatch-worker:local
+    # Another file (e.g. a demo with AI_PROVIDER=mock and its own MONGODB_DB): JOBMATCH_ENV_FILE=...
+    env_file: ${JOBMATCH_ENV_FILE:-../../.env}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/?directConnection=true
+      REDIS_HOST: redis
+      OLLAMA_URL: http://ollama:11434
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      WEB_URL: http://localhost:8080
+      API_PUBLIC_URL: http://localhost:8080
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+  web:
+    profiles: ['app']
+    build: { context: ../.., target: web }
+    image: ghcr.io/hune272/jobmatch-web:local
+    environment:
+      API_UPSTREAM: http://api:3000
+    ports: ['8080:8080']
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  uploads:

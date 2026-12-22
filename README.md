@@ -5,10 +5,21 @@
 **Aplicație web care pornește de la CV-ul tău, adună joburi din surse publice legale, le
 ordonează după cât de bine ți se potrivesc și îți spune ce să înveți ca să crești potrivirea.**
 
-> Status: **M0 – Fundație** gata; **M1 – CV și profil** în PR (upload CV, parsare locală cu Ollama,
-> profil editabil și confirmat, preferințe).
+> **Status:** M0 gata · M1–M4 în PR (stivuite: #1 → #4) · **M5 – Publicare în lucru**
+> (imagini Docker, Kubernetes, alerte e-mail, teste e2e). Istoricul pe etape: [CHANGELOG.md](CHANGELOG.md).
 > Specificația completă: [JobMatch – specificație](https://claude.ai/artifact/589J9oSc87D3Eae7QFNhND)
-> · rezumat în [docs/spec.md](docs/spec.md).
+> · rezumat și abateri în [docs/spec.md](docs/spec.md).
+
+| Recomandări                                                                                     | Detaliu job                                                                                                              |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Recomandări: Aplică acum, Aproape, Companii de urmărit](docs/screenshots/recommendations.png) | ![Detaliu job: scor 79 cu defalcarea pe cerințe, similaritate, nivel, locație și limbi](docs/screenshots/job-detail.png) |
+| **Joburi**                                                                                      | **Tracker**                                                                                                              |
+| ![Lista de joburi cu filtre și scorul fiecărui job](docs/screenshots/jobs.png)                  | ![Tracker kanban: salvat, aplicat, interviu, ofertă, respins](docs/screenshots/tracker.png)                              |
+| **Profil** (extras din CV, confirmat de tine)                                                   | **Skill gap**                                                                                                            |
+| ![Profilul extras din CV, cu skilluri pe categorii](docs/screenshots/profile.png)               | ![Skillurile care lipsesc, după câte joburi deblochează](docs/screenshots/skill-gap.png)                                 |
+
+<sub>Capturi din aplicația pornită local cu date demonstrative (CV de test, joburi și companii
+inventate, AI simulat); se refac cu `pnpm --filter @jobmatch/e2e screenshots`.</sub>
 
 ---
 
@@ -76,31 +87,35 @@ cache 6–24h, păstrează linkul original și sursa pe fiecare job și nu redis
 
 ## Stack și arhitectură
 
-| Strat    | Alegere                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Monorepo | pnpm workspaces, TypeScript peste tot, Node.js 24                                                                              |
-| Frontend | React + Vite, React Router, TanStack Query, Tailwind CSS v4 + shadcn/ui, Zod                                                   |
-| Backend  | NestJS (REST, Swagger la `/api/docs`), Mongoose, JWT (access + refresh)                                                        |
-| Cozi     | BullMQ + Redis (worker NestJS separat)                                                                                         |
-| Date     | MongoDB (imaginea `mongodb-atlas-local`, cu Atlas Vector Search local)                                                         |
-| AI       | Modele gratuite, locale, prin Ollama: LLM 7–8B (ex. Qwen 2.5) + `bge-m3` pentru embeddings, în spatele unui strat `AiProvider` |
-| Teste    | Jest + Supertest (API), Vitest + Testing Library (web), Playwright (e2e, mai târziu)                                           |
-| Infra    | Docker Compose local, GitHub Actions; Kubernetes local cu k3d, demo public pe k3s (Oracle Always Free)                         |
+| Strat    | Alegere                                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo | pnpm workspaces, TypeScript peste tot, Node.js 24                                                                                  |
+| Frontend | React + Vite, React Router, TanStack Query, Tailwind CSS v4 + shadcn/ui, Zod                                                       |
+| Backend  | NestJS (REST, Swagger la `/api/docs`), Mongoose, JWT (access + refresh)                                                            |
+| Cozi     | BullMQ + Redis (worker NestJS separat)                                                                                             |
+| Date     | MongoDB (imaginea `mongodb-atlas-local`, cu Atlas Vector Search local)                                                             |
+| AI       | Modele gratuite, locale, prin Ollama: LLM 7–8B (ex. Qwen 2.5) + `bge-m3` pentru embeddings, în spatele unui strat `AiProvider`     |
+| Teste    | Jest + Supertest (API, worker), Vitest + Testing Library (web, shared), Playwright (e2e pe stiva din Docker)                       |
+| Infra    | Imagini Docker multi-arch (amd64 + arm64), GitHub Actions + ghcr.io, Kubernetes cu Kustomize: k3d local, k3s pe Oracle Always Free |
 
 ```mermaid
 flowchart LR
-  W[Web React<br/>Vite · TanStack Query · shadcn/ui] -->|REST + JWT| A[API NestJS<br/>auth · resumes · jobs · matches]
+  U((Browser)) --> N[nginx<br/>SPA + proxy /api]
+  N --> W[Web React<br/>Vite · TanStack Query · shadcn/ui]
+  N -->|REST + JWT| A[API NestJS<br/>auth · CV · joburi · scor · recomandări]
   A --> M[(MongoDB<br/>date + Vector Search)]
   A -->|pune sarcini în coadă| Q[(Redis + BullMQ)]
-  Q --> K[Worker NestJS<br/>conectori · parsare CV · scor]
+  Q --> K[Worker NestJS<br/>conectori · parsare CV · scor · alerte]
   S[Surse de joburi<br/>ATS publice · Arbeitnow · Remotive · Jooble · import] --> K
   K --> M
   K --> L[Ollama<br/>LLM + embeddings]
-  A --> F[Stocare fișiere<br/>CV-uri criptate]
+  A --> F[Disc<br/>CV-uri încărcate]
+  K --> E[SMTP<br/>Mailpit local]
 ```
 
 API-ul răspunde repede și pune munca grea în cozi; workerii parsează CV-ul, colectează joburi,
-calculează embeddings și scoruri, apoi scriu în MongoDB.
+calculează embeddings și scoruri, trimit alertele, apoi scriu în MongoDB. În producție toate
+trei rulează ca imagini separate (`api`, `worker`, `web`) din același `Dockerfile`.
 
 ## Model de date (MongoDB)
 
@@ -141,110 +156,17 @@ Ponderile stau în config.
 - [x] **M0 · Fundație** – monorepo, Docker Compose, CI cu GitHub Actions, auth JWT, schelet UI
 - [ ] **M1 · CV și profil** _(în PR)_ – upload PDF/DOCX, parsare LLM, normalizare skilluri, ecran de confirmare
 - [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
-- [ ] **M3 · Scor de potrivire** _(în PR)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație RAG _(MVP)_
-- [ ] **M4 · Recomandări** _(în lucru, local)_ – Aplică acum / Aproape, raport skill gap + proiecte, tracker de aplicări
-- [ ] **M5 · Publicare** – deploy + manifeste K8s, alerte email, teste e2e, demo
+- [ ] **M3 · Scor de potrivire** _(în PR)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație verificată _(MVP)_
+- [ ] **M4 · Recomandări** _(în PR)_ – Aplică acum / Aproape, raport skill gap + plan de învățare, tracker, căutări salvate
+- [ ] **M5 · Publicare** _(în lucru)_ – imagini Docker multi-arch, Kubernetes (k3d / k3s pe Oracle), alerte e-mail, teste e2e
+- [ ] **Faza 2 · Agenți** – planificator, căutător, evaluator, pregătitor de aplicații, toate cu aprobare umană (vezi mai sus)
 
-Ce conține M0 concret:
+Ce s-a schimbat la fiecare etapă: [CHANGELOG.md](CHANGELOG.md); detaliile tehnice:
+[docs/milestones.md](docs/milestones.md).
 
-- `apps/api`: `POST /auth/login`, `POST /auth/refresh`, `GET /me`, `GET /health`; guard JWT global
-  (publice doar `/health`, `/auth/*` și `/api/docs`); parole hash-uite cu bcrypt; un singur cont,
-  fără înregistrare publică.
-- `apps/web`: pagină de login, rute protejate, layout cu sidebar pentru cele 8 ecrane (placeholder),
-  indicator de stare API.
-- `apps/worker`: coadă BullMQ demo (`ping` → `pong`).
-- `packages/shared`: scheme Zod comune (health, login, tokenuri, `/me`).
-- CI: lint, build și teste la fiecare push / PR pe `main`.
-
-Ce conține M1:
-
-- **Upload CV** (`POST /resumes`, PDF sau DOCX, max 5 MB): tipul se verifică după conținut, textul
-  se extrage cu pdf-parse / mammoth, fișierul rămâne local în `.data/uploads`, fiecare upload e o
-  versiune nouă. Parsarea pleacă într-o coadă BullMQ (`resume.parse`).
-- **Parsare în worker** printr-un strat `AiProvider` (implementat cu Ollama): `qwen2.5:7b` cu output
-  JSON structurat (schema Zod → JSON Schema), temperatură mică, o reîncercare de reparare dacă
-  JSON-ul nu e valid. Promptul interzice datele inventate; un skill fără dovadă în textul CV-ului e
-  eliminat. La final se calculează embedding-ul profilului cu `bge-m3` (pentru M3).
-- **Taxonomie de ~160 de skilluri** cu aliasuri (colecția `skills`) și normalizator: „React.js” →
-  React, „Nest” → NestJS, „OPC-UA” → OPC UA; skillurile necunoscute rămân, marcate.
-- **Profil**: `GET /me/profile`, `PATCH /resumes/:id/parsed`, `POST /resumes/:id/confirm` (un singur
-  profil confirmat activ), istoricul versiunilor; **preferințe** cu `PATCH /me/preferences`
-  (implicit Cluj-Napoca + Remote, internship + junior, cu „mod extins”).
-- **Web**: Onboarding cu drag & drop și starea parsării, Profil editabil (skilluri pe categorii cu
-  dovada din CV, experiență, proiecte, educație, limbi, roluri), Setări cu preferințele.
-- Pe CPU (Docker Desktop, fără GPU) un CV de o pagină se parsează în ~4–6 minute.
-
-Ce conține M2:
-
-- **Conectori** pentru job board-urile publice Greenhouse, Lever (SUA și UE), Ashby, SmartRecruiters
-  și Recruitee, câte unul per companie urmărită, plus Arbeitnow, Remotive (cu link înapoi și numele
-  sursei pe fiecare job) și Jooble (doar cu `JOOBLE_API_KEY`). Toate trec printr-un singur client HTTP:
-  User-Agent care identifică aplicația, pauză între cereri pe același site, cache în Redis (6h) și
-  robots.txt respectat. Remotive și SmartRecruiters interzic API-ul în robots.txt, așa că sunt oprite
-  implicit; `STRICT_ROBOTS=false` în `.env` le pornește (vezi `docs/spec.md`).
-- **Companii urmărite** (`POST /companies/follow` cu nume sau link de cariere): worker-ul găsește
-  ATS-ul din link, din linkurile de pe pagina de cariere sau încercând numele firmei la fiecare ATS.
-- **Ingest**: normalizare la un format comun, skilluri găsite cu taxonomia, deduplicare după
-  companie + titlu + oraș și după similaritatea embeddings (`bge-m3`), joburile închise marcate
-  expirate (nu șterse). Joburile potrivite preferințelor (rol tehnic, nu senior, Cluj / România /
-  remote) trec prin `qwen2.5:7b` pentru cerințe: must-have, nice-to-have, ani, nivel, limbi.
-- **Programare**: toate sursele rulează la 6 ore (BullMQ job scheduler), plus „Rulează acum” din
-  Setări; fiecare rulare e salvată în `sourceRuns`.
-- **Import manual** (`POST /jobs/import`): link sau text lipit. Pentru LinkedIn, eJobs și BestJobs
-  aplicația nu accesează pagina: lipești textul.
-- **API**: `GET /jobs` cu filtrele din specificație (`q`, `city`, `remote`, `seniority`,
-  `skills`, `source`, `company`, `postedAfter`, `sort`, `page`), `GET /jobs/:id`,
-  `GET /sources`, `POST /sources/:name/run`, `GET /sources/runs`, `GET /companies`.
-- **Web**: Joburi (filtre în stânga, păstrate în URL, import), Detaliu job (cerințe, descriere, link
-  spre original), Setări (companii urmărite, surse și ultima rulare).
-- Pe CPU, embeddings durează ~1,5 s per job nou, iar cerințele cu LLM ~2–3 minute per job; de aceea
-  LLM-ul rulează doar pe joburile care ți se potrivesc.
-
-Ce conține M3:
-
-- **Scor 0–100** după formula din specificație: 45% cerințe obligatorii, 15% nice-to-have, 20%
-  similaritate profil ↔ job (embeddings `bge-m3`), 10% nivel, 5% locație / remote, 5% limbi.
-  Ponderile se schimbă din `MATCH_WEIGHTS`. Dacă lipsește o limbă cerută sau anii de experiență
-  sunt mult sub cerință, scorul e limitat la 60.
-- **Credit parțial** pentru skilluri apropiate (ex. MySQL când ai SQL), după similaritatea
-  embeddings-urilor numelor de skilluri (salvate pe colecția `skills`).
-- Cu puține cerințe cunoscute, procentul e temperat: un singur cuvânt cheie potrivit (ex. Git la
-  un post de vânzări) nu mai înseamnă 100%.
-- **Recalculare automată** (coada `match`): după ce confirmi CV-ul sau schimbi preferințele, la
-  joburile noi și când un job primește cerințele de la LLM. Scorurile stau în colecția `matches`.
-- **Explicație** în 3–4 propoziții, scrisă de `qwen2.5:7b` când deschizi jobul, doar din profil și
-  cerințele jobului. E verificată: o tehnologie inventată, o contradicție („îți lipsește X” când ai
-  X), altă limbă sau o limitare a scorului care nu există o trimit înapoi, apoi la un text fix.
-- **API**: `GET /matches/:jobId`, `POST /matches/recompute`, `GET /jobs?minScore=&sort=score`,
-  `POST /jobs/search/semantic` (Atlas Vector Search pe `jobs.embedding`, cu un text sau cu
-  profilul tău).
-- **Web**: scorul pe fiecare job, skillurile cerute verde (le ai) / roșu (îți lipsesc), filtru de
-  scor minim și sortare după scor, căutare semantică, pe detaliu defalcarea, skillurile apropiate și
-  explicația.
-- Pe CPU: 968 de joburi se scorează în ~1 s (după embeddings), o explicație durează 20–100 s.
-
-Ce conține M4 (în lucru):
-
-- **Recomandări** (`GET /recommendations`), din scorurile joburilor active:
-  - „Aplică acum”: scor ≥ 60, publicat în ultimele 30 de zile, nicio cerință obligatorie lipsă,
-    cel mult 2 nice-to-have lipsă;
-  - „Aproape”: joburi din zona ta (similaritate bună) cu 1–2 cerințe obligatorii lipsă, cu ce să
-    înveți;
-  - „Companii de urmărit”: cel puțin 2 joburi cu scor ≥ 50 la companii pe care nu le urmărești;
-  - pragurile sunt în `RECOMMENDATION_RULES` (`packages/shared`).
-- **Skill gap** (`GET /recommendations/skill-gaps`): skillurile obligatorii lipsă din joburile din
-  zona ta, ponderate cu scorul jobului, cu câte joburi deblochează singure.
-- **Plan de învățare** (`GET /skill-gaps/:skill/plan`): link spre documentația oficială (dintr-o
-  listă verificată; modelul nu scrie linkuri), pași și o idee de proiect pornind de la proiectele
-  tale, scrise de `qwen2.5:7b` și verificate. Marchezi skillul „de învățat / învăț / am învățat”;
-  un skill învățat îl adaugi în profil doar după ce confirmi.
-- **Tracker** (`/applications`): kanban pe stări (salvat, aplicat, interviu, ofertă, respins), cu
-  istoric, date, note. Pe pagina jobului: „Salvează”, „Am aplicat” și **Sugestii CV** (ce skilluri
-  și ce experiență să pui în față, din profilul tău, plus ce să nu treci în CV).
-- **Căutări salvate** (`/saved-searches`) cu numărul de joburi noi și frecvența alertei; e-mailurile
-  vin în M5.
-- Pe CPU: recomandările și skill gap-ul răspund în ~0,1 s; un plan sau sugestiile CV durează 1–2
-  minute.
+**După M5 (idei, în ordinea utilității):** loguri structurate (Pino) și metrici; `DELETE /me` și
+export de date (GDPR); CV-uri criptate pe disc; backup automat Mongo în cluster; mai multe surse
+legale de joburi pentru România; apoi faza 2.
 
 ## Rulare locală (Windows)
 
@@ -285,7 +207,42 @@ Parsarea CV-ului are nevoie de Ollama (`.\scripts\dev.ps1 -Ollama`). Modele (o s
 pornește containerul):
 `docker exec jobmatch-ollama-1 ollama pull qwen2.5:7b` și `docker exec jobmatch-ollama-1 ollama pull bge-m3`.
 
-Comenzi de la rădăcină: `pnpm dev | build | test | lint | format`.
+Comenzi de la rădăcină: `pnpm dev | build | test | lint | format | e2e`.
+
+### Toată aplicația din imagini Docker
+
+Fără Node instalat, doar Docker: imaginile se construiesc din `Dockerfile` și pornesc cu Mongo,
+Redis și Mailpit.
+
+```powershell
+pnpm stack:up      # docker compose ... --profile app up -d --build --wait
+```
+
+| Ce      | URL                              |
+| ------- | -------------------------------- |
+| Web     | http://localhost:8080            |
+| Mailpit | http://localhost:8025 (alertele) |
+
+Folosește `.env` de la rădăcină (alt fișier: `$env:JOBMATCH_ENV_FILE`). Fără Ollama pune
+`AI_PROVIDER=mock`: răspunsuri simulate, utile pentru un demo, nu pentru CV-ul tău real.
+
+### Teste
+
+```powershell
+pnpm test          # unit + integrare: shared, web, worker, api
+pnpm e2e           # Playwright pe stiva din Docker (vezi e2e/README.md)
+```
+
+În CI (GitHub Actions) rulează la fiecare PR: lint, build, teste, e2e cu AI simulat, validarea
+manifestelor Kubernetes și build-ul imaginilor pentru amd64 + arm64.
+
+## Deploy
+
+- **Imagini:** `git tag v0.5.0 && git push origin v0.5.0` → workflow-ul `Images` publică
+  `ghcr.io/hune272/jobmatch-{api,worker,web}` (amd64 + arm64). Fără tag nu se publică nimic.
+- **Kubernetes:** [infra/k8s/README.md](infra/k8s/README.md) – k3d pe calculator și pas cu pas pe o
+  VM gratuită Oracle Cloud (ARM, 2 OCPU / 12 GB) cu k3s, Traefik, HTTPS Let's Encrypt și un LLM mic
+  (`qwen2.5:1.5b`).
 
 ## Structura repo-ului
 
@@ -295,17 +252,21 @@ apps/
   web/        React + Vite: UI, rute, shadcn/ui
   worker/     NestJS: cozi BullMQ (conectori, parsare, scor)
 packages/
-  shared/     scheme Zod și tipuri comune
+  shared/     scheme Zod, reguli (scor, recomandări), AI simulat
+e2e/          teste Playwright și capturile pentru README
 infra/
-  docker/     docker-compose.yml (mongo, redis, ollama)
-  k8s/        manifeste Kubernetes (planificat)
-docs/         specificație, decizii (ADR), notițe
+  docker/     docker-compose.yml (mongo, redis, ollama, mailpit, aplicația), nginx
+  k8s/        Kustomize: base, overlay-uri local (k3d) și oracle (k3s)
+docs/         specificație și abateri, etape, capturi de ecran
 scripts/      setup.ps1, dev.ps1, reset-data.ps1
-.github/      CI (GitHub Actions)
+Dockerfile    imaginile api, worker, web
+.github/      CI și publicarea imaginilor (GitHub Actions)
 .data/        date locale, ignorate de git: mongo, redis, ollama, pnpm store
 ```
 
 ## Confidențialitate
 
 Aplicația e pentru uz personal, cu un singur cont. Secretele stau doar în variabile de mediu
-(`.env` nu e comis), CV-urile vor fi criptate la rest, iar ștergerea contului șterge toate datele.
+(`.env` și `secrets.env` nu sunt comise), CV-urile rămân pe discul tău sau al serverului tău, iar
+alertele merg doar la adresa contului. Criptarea CV-urilor și ștergerea contului cu toate datele
+sunt planificate.

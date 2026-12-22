@@ -1,0 +1,50 @@
+# Queues: job sources, enrichment (LLM), matching, CV parsing, alerts. No Service: it only
+# exposes /health for the probes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: ghcr.io/hune272/jobmatch-worker
+          ports:
+            - { name: health, containerPort: 3001 }
+          envFrom:
+            - configMapRef: { name: jobmatch-config }
+            - secretRef: { name: jobmatch-secrets }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /health, port: health }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /health, port: health }
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: { path: /health, port: health }
+            periodSeconds: 30
+            failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }

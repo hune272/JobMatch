@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { hashEmbedding } from '@jobmatch/shared';
 
 export const EMBEDDER = Symbol('EMBEDDER');
 
@@ -30,5 +31,12 @@ export class OllamaEmbedder implements Embedder {
     const vector = data.embeddings?.[0];
     if (!vector?.length) throw new Error('Ollama /api/embed returned no embedding');
     return vector;
+  }
+}
+
+/** AI_PROVIDER=mock: the same deterministic vectors as the worker's mock (e2e tests, demo). */
+export class MockEmbedder implements Embedder {
+  async embed(text: string): Promise<number[]> {
+    return hashEmbedding(text);
   }
 }

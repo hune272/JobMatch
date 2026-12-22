@@ -1,4 +1,5 @@
-import { SkillNormalizer, type JobListQuery } from '@jobmatch/shared';
+import { SkillNormalizer } from './skills/normalize';
+import type { JobListQuery } from './jobs';
 
 const normalizer = new SkillNormalizer();
 

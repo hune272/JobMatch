@@ -11,7 +11,10 @@
     "build": "pnpm --filter @jobmatch/shared build && pnpm -r --filter \"!@jobmatch/shared\" build",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "e2e": "pnpm --filter @jobmatch/e2e e2e",
+    "stack:up": "docker compose -f infra/docker/docker-compose.yml --profile app up -d --build --wait",
+    "stack:down": "docker compose -f infra/docker/docker-compose.yml --profile app down"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

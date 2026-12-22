@@ -1,14 +1,13 @@
 import { NestFactory } from '@nestjs/core';
-import { getQueueToken } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
-import { PING_QUEUE } from '@jobmatch/shared';
+import { ConfigService } from '@nestjs/config';
 import { WorkerModule } from './worker.module';
+import { startHealthServer } from './health';
 
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(WorkerModule);
   app.enableShutdownHooks();
-  // Demo: enqueue a ping job at startup.
-  const queue = app.get<Queue>(getQueueToken(PING_QUEUE));
-  await queue.add('ping', { message: 'hello from worker' });
+  const port = Number(app.get(ConfigService).get('WORKER_HEALTH_PORT', 3001));
+  const server = startHealthServer(app, port);
+  process.once('SIGTERM', () => server.close());
 }
 bootstrap();

@@ -1,0 +1,18 @@
+# Only sources and manifests go into the build context.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.data
+.env
+.env.*
+!.env.example
+.git
+.github
+infra/k8s
+docs
+e2e/test-results
+e2e/playwright-report
+*.pdf
+*.log
+*.code-workspace

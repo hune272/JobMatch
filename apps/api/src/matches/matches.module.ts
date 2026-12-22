@@ -7,7 +7,8 @@ import { Resume, ResumeSchema } from '../resumes/resume.schema';
 import { Match, MatchSchema } from './match.schema';
 import { MatchesService } from './matches.service';
 import { MatchesController } from './matches.controller';
-import { EMBEDDER, OllamaEmbedder } from './embedder';
+import { ConfigService } from '@nestjs/config';
+import { EMBEDDER, MockEmbedder, OllamaEmbedder } from './embedder';
 
 @Module({
   imports: [
@@ -18,7 +19,15 @@ import { EMBEDDER, OllamaEmbedder } from './embedder';
     ]),
     BullModule.registerQueue({ name: MATCH_QUEUE }, { name: ENRICH_QUEUE }),
   ],
-  providers: [MatchesService, { provide: EMBEDDER, useClass: OllamaEmbedder }],
+  providers: [
+    MatchesService,
+    {
+      provide: EMBEDDER,
+      inject: [ConfigService],
+      useFactory: (cfg: ConfigService) =>
+        cfg.get<string>('AI_PROVIDER') === 'mock' ? new MockEmbedder() : new OllamaEmbedder(cfg),
+    },
+  ],
   controllers: [MatchesController],
   exports: [MatchesService],
 })

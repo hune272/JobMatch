@@ -1,0 +1,25 @@
+# JobMatch on Kubernetes (k3s / k3d). Not deployable on its own: an overlay adds the secrets
+# (secretGenerator from secrets.env), the host name and the image tags.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: jobmatch
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: jobmatch
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - config.yaml
+  - mongo.yaml
+  - redis.yaml
+  - api.yaml
+  - worker.yaml
+  - web.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/hune272/jobmatch-api
+    newTag: latest
+  - name: ghcr.io/hune272/jobmatch-worker
+    newTag: latest
+  - name: ghcr.io/hune272/jobmatch-web
+    newTag: latest

@@ -1,0 +1,41 @@
+# The JobMatch web app: static files, SPA fallback, /api proxied to the API.
+# ${API_UPSTREAM} is filled in at start (envsubst), e.g. http://api:3000. The name is looked up
+# again every 10 s (resolver from /etc/resolv.conf), so a recreated API container or pod with a new
+# IP is found without restarting nginx. In Kubernetes use the full name (api.<ns>.svc.cluster.local).
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    client_max_body_size 6m;   # CV uploads are at most 5 MB
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $api_upstream ${API_UPSTREAM};
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass $api_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    # Hashed assets: cache for a year.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # Every other path is a screen of the SPA.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

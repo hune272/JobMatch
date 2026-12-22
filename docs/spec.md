@@ -96,9 +96,25 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 - Planurile și sugestiile rulează pe aceeași coadă LLM ca explicațiile (concurență 1), înaintea
   extragerii de cerințe.
 
+## Abateri față de specificație în M5
+
+- Alertele pleacă dintr-o verificare orară (BullMQ job scheduler) a căutărilor „zilnic” /
+  „săptămânal” scadente, nu dintr-un job repetabil separat pentru fiecare căutare: o singură
+  programare, iar o căutare nouă sau o frecvență schimbată intră automat la următoarea verificare.
+  „Joburi noi” = apărute (`firstSeenAt`) după ultima alertă.
+- Linkul de dezabonare oprește alerta (frecvența devine „niciodată”) și e semnat cu HMAC, fără
+  login și fără expirare; căutarea salvată rămâne.
+- Testele e2e rulează cu `AI_PROVIDER=mock`, nu cu Ollama: în CI nu există GPU și un model de 7B
+  pe CPU ar face un test să dureze zeci de minute. Calitatea răspunsurilor modelului e acoperită de
+  verificările din worker (dovezi, grounding) și de testele lor unitare.
+- Pe Oracle Always Free LLM-ul e `qwen2.5:1.5b` în loc de 7–8B (RAM și CPU), cu aceleași
+  verificări; embeddings-urile rămân `bge-m3`.
+- Imaginile se publică doar la un tag `v*`; deploy-ul pe server îl face omul, după ghidul din
+  `infra/k8s/README.md` (fără deploy automat din CI).
+
 ## Încă lipsesc (planificate)
 
-- Trimiterea alertelor pe e-mail pentru căutările salvate – M5.
-- Loguri Pino (acum loggerul implicit Nest) – M5, odată cu deploy-ul.
-- `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date – M5.
-- Build de imagini Docker în CI și teste e2e Playwright – M5.
+- Loguri structurate (Pino) și metrici – acum loggerul implicit Nest.
+- `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date.
+- CV-uri criptate pe disc.
+- Backup automat al bazei de date în cluster (acum: `mongodump` manual, vezi ghidul).

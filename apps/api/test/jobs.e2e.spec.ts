@@ -12,6 +12,7 @@ import {
   JOB_IMPORT_JOB,
   JOBS_QUEUE,
   JobListQuerySchema,
+  buildJobQuery,
   JobListResponseSchema,
   MATCH_ALL_JOB,
   MATCH_EXPLAIN_JOB,
@@ -27,7 +28,7 @@ import { AuthModule } from '../src/auth/auth.module';
 import { User } from '../src/users/user.schema';
 import { JobsModule } from '../src/jobs/jobs.module';
 import { Job } from '../src/jobs/job.schema';
-import { buildJobQuery } from '../src/jobs/job-query';
+
 import { CompaniesModule } from '../src/companies/companies.module';
 import { Company } from '../src/companies/company.schema';
 import { nameFromUrl } from '../src/companies/companies.service';

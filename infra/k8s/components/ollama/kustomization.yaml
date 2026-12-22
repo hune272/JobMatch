@@ -1,0 +1,6 @@
+# Optional: a local LLM inside the cluster. Without it set AI_PROVIDER=mock (demo) or point
+# OLLAMA_URL to an Ollama elsewhere. Models are pulled once by hand (see the README).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - ollama.yaml

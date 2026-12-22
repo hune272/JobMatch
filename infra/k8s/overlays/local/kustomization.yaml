@@ -1,0 +1,49 @@
+# k3d on your computer: images built locally and imported (tag "local"), Mailpit for e-mails,
+# AI_PROVIDER=mock by default (switch to ollama and add the component if the machine has the RAM).
+#   kubectl apply -k infra/k8s/overlays/local    → http://jobmatch.localhost:8080
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Same namespace as the base, so the generated Secret lands there and its name is rewritten.
+namespace: jobmatch
+resources:
+  - ../../base
+components:
+  - ../../components/mailpit
+  # - ../../components/ollama
+secretGenerator:
+  - name: jobmatch-secrets
+    envs: [secrets.env]
+images:
+  - name: ghcr.io/hune272/jobmatch-api
+    newTag: local
+  - name: ghcr.io/hune272/jobmatch-worker
+    newTag: local
+  - name: ghcr.io/hune272/jobmatch-web
+    newTag: local
+patches:
+  - target: { kind: ConfigMap, name: jobmatch-config }
+    patch: |-
+      - op: replace
+        path: /data/AI_PROVIDER
+        value: mock
+      - op: replace
+        path: /data/INGEST_EVERY_HOURS
+        value: '0'
+      - op: replace
+        path: /data/WEB_URL
+        value: http://jobmatch.localhost:8080
+      - op: replace
+        path: /data/API_PUBLIC_URL
+        value: http://jobmatch.localhost:8080
+  # Imported images are not pulled from a registry.
+  - target: { kind: Deployment, name: (api|worker|web) }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  # Small disks on a laptop.
+  - target: { kind: StatefulSet, name: mongo }
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 2Gi
