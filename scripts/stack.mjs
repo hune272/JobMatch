@@ -41,7 +41,8 @@ const ollama = (process.env.AI_PROVIDER ?? env.AI_PROVIDER ?? 'ollama') !== 'moc
 const compose = ['compose', '-f', 'infra/docker/docker-compose.yml', '--profile', 'app'];
 if (ollama) compose.push('--profile', 'ollama');
 
-if (action === 'down') process.exit(run([...compose, 'down']));
+// Down takes Ollama too: a stopped container left on the removed network would break the next start.
+if (action === 'down') process.exit(run([...compose, '--profile', 'ollama', 'down']));
 
 console.log(
   `Construiesc și pornesc aplicația în Docker${ollama ? ' (cu Ollama)' : ' (AI mock)'}...`,

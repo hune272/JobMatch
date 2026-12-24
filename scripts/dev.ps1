@@ -57,6 +57,11 @@ if ($useOllama) { $compose += @('--profile', 'ollama') }
 # --- Containers -------------------------------------------------------------------------------
 Write-Host "Pornesc containerele (MongoDB, Redis, Mailpit$(if ($useOllama) { ', Ollama' }))..."
 docker @compose up -d --wait
+if ($LASTEXITCODE -ne 0) {
+  # Usually a stopped container still pointing at a removed network: recreate once.
+  Write-Host 'Reîncerc cu containere recreate...' -ForegroundColor Yellow
+  docker @compose up -d --wait --force-recreate
+}
 if ($LASTEXITCODE -ne 0) { Stop-WithMessage "Containerele nu au pornit. Vezi: docker compose -f infra/docker/docker-compose.yml logs" }
 
 # --- Ollama models ----------------------------------------------------------------------------
