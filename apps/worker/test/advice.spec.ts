@@ -124,3 +124,18 @@ describe('CvTailor', () => {
     expect(res.tips.join(' ')).toContain('Nu trece în CV Kubernetes');
   });
 });
+
+describe('Ollama retries', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { isTransientOllamaError } = require('../src/ai/ollama-retry');
+
+  it('retries when the model could not be loaded or Ollama was not reachable, not on bad input', () => {
+    expect(
+      isTransientOllamaError(
+        'Ollama /api/chat → HTTP 500: {"error":"llama-server process has terminated: exit status 1: error loading model: read error: Cannot allocate memory"}',
+      ),
+    ).toBe(true);
+    expect(isTransientOllamaError('fetch failed')).toBe(true);
+    expect(isTransientOllamaError('Ollama /api/chat → HTTP 400: invalid format')).toBe(false);
+  });
+});

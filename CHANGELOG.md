@@ -4,7 +4,40 @@ Etapele proiectului (milestone-uri), de la cea mai nouă. Fiecare etapă e un br
 (`feat/m<n>-…`), cu commituri `M<n> – <etapă>: …`. Abaterile de la specificație sunt în
 [docs/spec.md](docs/spec.md).
 
-## M5 – Publicare _(în lucru)_
+## Faza 1 completă _(branch `feat/phase1-complete`, în așteptarea merge-ului)_
+
+Audit punct cu punct față de spec și rulare reală cu Ollama: [docs/phase1-audit.md](docs/phase1-audit.md).
+
+- **GDPR**: `GET /me/export` (toate datele tale, JSON) și `DELETE /me` (cu parola). Ștergerea ia
+  utilizatorul, CV-urile și fișierele lor, scorurile, trackerul, căutările salvate și planurile, și
+  te scoate din companiile urmărite. În Setări apare cardul „Datele tale”, cu confirmare prin parolă
+  și „ȘTERGE”.
+- **CV-uri criptate pe disc** (AES-256-GCM, cheia în `UPLOADS_KEY`, generată de `setup.ps1`).
+  Fișierele vechi, necriptate, se citesc în continuare.
+- **Scorul folosește toate preferințele**: o cerință obligatorie din „tehnologii de evitat” sau un
+  salariu afișat sub minimul tău plafonează scorul la 60, cu motivul spus.
+- **Filtru de salariu** în lista de joburi (doar joburile care afișează salariul).
+- **Onboarding până la capăt**: pasul 3, „Primele joburi”. Urmărești companii, pornești colectarea
+  din toate sursele (`POST /sources/all/run`) și vezi câte joburi au scor. Pagina continuă cu ultimul
+  CV după un refresh.
+- **Loguri structurate Pino** în API și worker: JSON în producție, linii lizibile local; tokenurile
+  nu apar în loguri.
+- **Pornire cu o comandă**:
+  - `scripts\dev.ps1` pornește implicit și Ollama (`-NoOllama` pentru fără) și verifică Docker și
+    `.env`, cu mesaje clare;
+  - descarcă modelele lipsă și folosește GPU-ul NVIDIA când driverul o permite
+    (`infra/docker/docker-compose.gpu.yml`);
+  - `pnpm stack:up` / `stack:down` trec prin `scripts/stack.mjs`, cu aceleași verificări.
+- **Ollama mai robust**: erorile trecătoare (modelul nu încape încă în memorie, conexiune refuzată)
+  se reîncearcă de două ori.
+- **Teste**:
+  - setul de **20 de joburi etichetate manual** pentru calitatea scorului;
+  - export și ștergere cont (API și UI), criptare;
+  - un al doilea test e2e (export date, protecția ștergerii, pasul 3 din onboarding).
+- Stări de încărcare și eroare la surse și companii; motivul pentru care o sursă e oprită apare o
+  singură dată. Mesajul „nu am găsit ATS” spune ce poți face.
+
+## M5 – Publicare _(în PR #5)_
 
 - **Imagini Docker** dintr-un singur `Dockerfile` cu trei ținte: `api`, `worker` (Node 24 Alpine,
   utilizator `node`, doar dependențele de producție prin `pnpm deploy`) și `web` (nginx neprivilegiat

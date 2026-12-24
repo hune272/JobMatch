@@ -7,11 +7,14 @@ import { PreferencesForm } from '@/components/PreferencesForm';
 import { ResumeStatusBadge } from '@/components/ResumeStatusBadge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useResumesApi } from '@/lib/resumes';
+import { useJobsApi } from '@/lib/jobs';
+import { FirstJobs } from '@/components/FirstJobs';
 
 const POLL_MS = 2000;
 
 export default function OnboardingPage() {
   const api = useResumesApi();
+  const jobsApi = useJobsApi();
   const qc = useQueryClient();
   const [uploaded, setUploaded] = useState<Resume | null>(null);
   const [startedAt, setStartedAt] = useState(0);
@@ -24,11 +27,18 @@ export default function OnboardingPage() {
     },
   });
 
+  // The CV uploaded now, else the latest version (the page also works after a reload).
+  const versions = useQuery({ queryKey: ['resumes'], queryFn: api.list });
+  const latest = versions.data?.reduce<Resume | undefined>(
+    (best, r) => (!best || r.version > best.version ? r : best),
+    undefined,
+  );
+  const tracked = uploaded ?? latest;
   const status = useQuery({
-    queryKey: ['resume-status', uploaded?.id],
-    queryFn: () => api.status(uploaded!.id),
-    enabled: !!uploaded,
-    initialData: uploaded ?? undefined,
+    queryKey: ['resume-status', tracked?.id],
+    queryFn: () => api.status(tracked!.id),
+    enabled: !!tracked,
+    initialData: tracked ?? undefined,
     refetchInterval: (q) => {
       const s = q.state.data?.status;
       return s === 'uploaded' || s === 'parsing' ? POLL_MS : false;
@@ -47,8 +57,8 @@ export default function OnboardingPage() {
       <div>
         <h1 className="text-2xl font-bold">Onboarding</h1>
         <p className="mt-1 text-muted-foreground">
-          Încarci CV-ul, modelul local extrage profilul, apoi îl verifici și îți setezi
-          preferințele.
+          Încarci CV-ul, modelul local extrage profilul, îl verifici, îți setezi preferințele, apoi
+          aduci primele joburi.
         </p>
       </div>
 
@@ -56,8 +66,8 @@ export default function OnboardingPage() {
         <CardHeader>
           <CardTitle>1. Încarcă CV-ul</CardTitle>
           <CardDescription>
-            Fișierul rămâne pe calculatorul tău (în .data/uploads); analiza rulează local, cu
-            Ollama.
+            Fișierul rămâne pe calculatorul tău, criptat (în .data/uploads); analiza rulează local,
+            cu Ollama.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -68,7 +78,12 @@ export default function OnboardingPage() {
               <ResumeStatusBadge status={current.status} />
               {(current.status === 'uploaded' || current.status === 'parsing') && (
                 <span className="text-muted-foreground">
-                  {Math.round((Date.now() - startedAt) / 1000)} s · poate dura 1–3 minute
+                  {Math.round(
+                    (Date.now() -
+                      (startedAt || Date.parse(tracked?.createdAt ?? '') || Date.now())) /
+                      1000,
+                  )}{' '}
+                  s · pe CPU durează 3–6 minute, pe GPU sub un minut
                 </span>
               )}
               {current.parseMs !== undefined && done && (
@@ -106,6 +121,21 @@ export default function OnboardingPage() {
               }}
             />
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>3. Primele joburi</CardTitle>
+          <CardDescription>
+            Urmărește câteva companii, adună joburile și vezi-le ordonate după potrivire.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FirstJobs
+            api={jobsApi}
+            profileConfirmed={profile.data?.resume?.status === 'confirmed'}
+          />
         </CardContent>
       </Card>
     </div>

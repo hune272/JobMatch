@@ -23,6 +23,17 @@ export function SourcesSettings({ api }: { api: JobsApi }) {
         Toate sursele rulează automat la 6 ore. Răspunsurile rămân în cache 6 ore, deci o rulare
         manuală imediat după alta nu aduce joburi noi.
       </p>
+      {sources.isLoading && <p className="text-sm text-muted-foreground">Se încarcă sursele…</p>}
+      {sources.isError && (
+        <p role="alert" className="text-sm text-red-600">
+          Nu am putut încărca sursele: {(sources.error as Error).message}
+        </p>
+      )}
+      {run.isError && (
+        <p role="alert" className="text-sm text-red-600">
+          Rularea nu a pornit: {(run.error as Error).message}
+        </p>
+      )}
       <ul className="divide-y divide-border">
         {sources.data?.map((s) => (
           <li key={s.name} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -41,10 +52,16 @@ export function SourcesSettings({ api }: { api: JobsApi }) {
               </p>
               {s.lastRun?.errors.length ? (
                 <p className="text-xs text-amber-700">{s.lastRun.errors.slice(0, 2).join(' · ')}</p>
+              ) : !s.enabled && s.disabledReason ? (
+                <p className="text-xs text-amber-700">{s.disabledReason}</p>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
-              {!s.enabled && <Badge variant="outline">{s.disabledReason ?? 'Oprită'}</Badge>}
+              {!s.enabled && (
+                <Badge variant="outline" title={s.disabledReason}>
+                  Oprită
+                </Badge>
+              )}
               <Button
                 variant="outline"
                 disabled={!s.enabled || run.isPending}

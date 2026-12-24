@@ -189,7 +189,9 @@ export class SourceRunner implements OnModuleInit {
           {
             detectStatus: 'not_found',
             detectError:
-              'Niciun ATS public găsit (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee)',
+              process.env.STRICT_ROBOTS === 'false'
+                ? 'Niciun ATS public găsit (Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee). Poți importa joburile manual din Joburi.'
+                : 'Niciun ATS public găsit (Greenhouse, Lever, Ashby, Recruitee; SmartRecruiters nu e verificat din cauza robots.txt, vezi Setări → Surse). Poți importa joburile manual din Joburi.',
           },
         );
         this.log.log(`${c.name}: no public ATS found`);

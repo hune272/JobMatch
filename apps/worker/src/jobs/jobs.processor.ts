@@ -29,7 +29,10 @@ export class JobsProcessor extends WorkerHost {
         await this.queue.addBulk(
           RUNNABLE_SOURCES.map((source) => ({
             name: SOURCE_RUN_JOB,
-            data: { source, trigger: 'schedule' } satisfies SourceRunJob,
+            data: {
+              source,
+              trigger: job.data?.trigger === 'manual' ? 'manual' : 'schedule',
+            } satisfies SourceRunJob,
             opts: { removeOnComplete: 200, removeOnFail: 200 },
           })),
         );

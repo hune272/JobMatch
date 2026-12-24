@@ -43,7 +43,7 @@ export interface ActiveProfile {
 
 type ScoredJob = Pick<
   JobEntity,
-  'title' | 'seniority' | 'location' | 'requirements' | 'skills' | 'embedding'
+  'title' | 'seniority' | 'location' | 'requirements' | 'skills' | 'salary' | 'embedding'
 > & { _id: Types.ObjectId };
 
 const signatureOf = (m: MatchResult) =>
@@ -242,7 +242,7 @@ export class MatchService implements OnModuleInit {
     const started = Date.now();
     const jobs = (await this.jobs
       .find({ ...filter, importStatus: { $nin: ['importing', 'failed'] } })
-      .select('title seniority location requirements skills +embedding')
+      .select('title seniority location requirements skills salary +embedding')
       .lean()
       .exec()) as ScoredJob[];
     if (!jobs.length) return 0;
@@ -287,6 +287,7 @@ export class MatchService implements OnModuleInit {
           location: job.location,
           requirements: job.requirements,
           skills: job.skills,
+          salary: job.salary,
           embedding: job.embedding?.length ? job.embedding : undefined,
         },
         { weights: this.weights, similar, now },

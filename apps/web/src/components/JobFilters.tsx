@@ -19,6 +19,7 @@ export type JobFilterValues = Partial<
     | 'postedAfter'
     | 'includeExpired'
     | 'minScore'
+    | 'minSalary'
     | 'sort',
     string
   >
@@ -35,6 +36,7 @@ const FIELDS = [
   'postedAfter',
   'includeExpired',
   'minScore',
+  'minSalary',
   'sort',
 ] as const;
 
@@ -121,6 +123,7 @@ export function JobFilters({ value, onApply }: Props) {
       {field('company', 'Companie')}
       {field('postedAfter', 'Publicat după', undefined, 'date')}
       {field('minScore', 'Scor minim', 'ex. 60', 'number')}
+      {field('minSalary', 'Salariu minim (doar cu salariu afișat)', 'ex. 5000', 'number')}
       {select(
         'sort',
         'Sortare',

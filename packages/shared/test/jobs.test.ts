@@ -139,3 +139,15 @@ describe('robotsDisabledReason', () => {
     expect(robotsDisabledReason('greenhouse', {})).toBeUndefined();
   });
 });
+
+describe('buildJobQuery: salary filter', () => {
+  it('keeps only jobs that show a salary reaching the minimum', async () => {
+    const { buildJobQuery, JobListQuerySchema } = await import('../src');
+    const { filter } = buildJobQuery(JobListQuerySchema.parse({ minSalary: '6000' }));
+    expect(filter.$or).toEqual([
+      { 'salary.max': { $gte: 6000 } },
+      { 'salary.max': { $exists: false }, 'salary.min': { $gte: 6000 } },
+    ]);
+    expect(buildJobQuery(JobListQuerySchema.parse({})).filter.$or).toBeUndefined();
+  });
+});

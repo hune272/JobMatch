@@ -5,8 +5,9 @@
 **Aplicație web care pornește de la CV-ul tău, adună joburi din surse publice legale, le
 ordonează după cât de bine ți se potrivesc și îți spune ce să înveți ca să crești potrivirea.**
 
-> **Status:** M0 gata · M1–M4 în PR (stivuite: #1 → #4) · **M5 – Publicare în lucru**
-> (imagini Docker, Kubernetes, alerte e-mail, teste e2e). Istoricul pe etape: [CHANGELOG.md](CHANGELOG.md).
+> **Status:** **faza 1 completă**, în așteptarea merge-ului (PR-uri stivuite #1 → #5, plus
+> branch-ul `feat/phase1-complete`). Auditul punct cu punct față de spec și rularea reală cu
+> Ollama: [docs/phase1-audit.md](docs/phase1-audit.md). Istoricul pe etape: [CHANGELOG.md](CHANGELOG.md).
 > Specificația completă: [JobMatch – specificație](https://claude.ai/artifact/589J9oSc87D3Eae7QFNhND)
 > · rezumat și abateri în [docs/spec.md](docs/spec.md).
 
@@ -158,15 +159,15 @@ Ponderile stau în config.
 - [ ] **M2 · Colectare joburi** _(în PR)_ – conectori ATS, Arbeitnow, Remotive, import manual, dedup, listă cu filtre
 - [ ] **M3 · Scor de potrivire** _(în PR)_ – embeddings + Vector Search, scor 0–100 cu defalcare, explicație verificată _(MVP)_
 - [ ] **M4 · Recomandări** _(în PR)_ – Aplică acum / Aproape, raport skill gap + plan de învățare, tracker, căutări salvate
-- [ ] **M5 · Publicare** _(în lucru)_ – imagini Docker multi-arch, Kubernetes (k3d / k3s pe Oracle), alerte e-mail, teste e2e
+- [ ] **M5 · Publicare** _(în PR)_ – imagini Docker multi-arch, Kubernetes (k3d / k3s pe Oracle), alerte e-mail, teste e2e
+- [ ] **Faza 1 completă** _(branch `feat/phase1-complete`)_ – export și ștergere cont (GDPR), CV-uri criptate pe disc, loguri Pino, salariul minim și tehnologiile de evitat în scor, filtru de salariu, onboarding până la primele joburi cu scor, pornire cu o comandă, 20 de joburi etichetate pentru testul scorului
 - [ ] **Faza 2 · Agenți** – planificator, căutător, evaluator, pregătitor de aplicații, toate cu aprobare umană (vezi mai sus)
 
 Ce s-a schimbat la fiecare etapă: [CHANGELOG.md](CHANGELOG.md); detaliile tehnice:
 [docs/milestones.md](docs/milestones.md).
 
-**După M5 (idei, în ordinea utilității):** loguri structurate (Pino) și metrici; `DELETE /me` și
-export de date (GDPR); CV-uri criptate pe disc; backup automat Mongo în cluster; mai multe surse
-legale de joburi pentru România; apoi faza 2.
+**După faza 1 (idei, în ordinea utilității):** backup automat Mongo în cluster; metrici; mai multe
+surse legale de joburi pentru România; apoi faza 2.
 
 ## Rulare locală (Windows)
 
@@ -185,10 +186,18 @@ Editează `.env`:
   (`node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`);
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` – singurul cont al aplicației.
 
+(`setup.ps1` pune singur secretele JWT și `UPLOADS_KEY`, cheia cu care se criptează CV-urile pe disc.)
+
 ```powershell
-.\scripts\dev.ps1          # Docker (mongo, redis) + api, worker, web în mod watch
-.\scripts\dev.ps1 -Ollama  # și containerul Ollama
+.\scripts\dev.ps1            # totul: Docker (Mongo, Redis, Mailpit, Ollama + modelele) și api, worker, web
+.\scripts\dev.ps1 -NoOllama  # fără Ollama (AI_PROVIDER=mock sau un Ollama pornit altundeva)
 ```
+
+Scriptul îți spune clar dacă Docker nu rulează sau lipsește `.env`. Descarcă modelele Ollama
+care lipsesc și pornește Ollama pe GPU-ul NVIDIA când driverul e destul de nou (550+); altfel îți
+spune de ce merge pe CPU. Apoi intri pe <http://localhost:5173>. Onboarding-ul te duce prin tot
+fluxul: CV → confirmare profil → preferințe → companii urmărite și prima colectare → joburi cu scor.
+Pe CPU, analiza unui CV durează 3–6 minute, iar primul scor pentru câteva sute de joburi ~7 minute.
 
 Contul din `.env` se creează automat la pornirea API-ului dacă nu există. Ca să-l creezi sau să-i
 resetezi parola manual (cu Mongo pornit și API-ul construit):
@@ -202,10 +211,7 @@ pnpm --filter @jobmatch/api seed:user
 | Web        | http://localhost:5173               |
 | API health | http://localhost:3000/api/v1/health |
 | Swagger    | http://localhost:3000/api/docs      |
-
-Parsarea CV-ului are nevoie de Ollama (`.\scripts\dev.ps1 -Ollama`). Modele (o singură dată, după ce
-pornește containerul):
-`docker exec jobmatch-ollama-1 ollama pull qwen2.5:7b` și `docker exec jobmatch-ollama-1 ollama pull bge-m3`.
+| E-mailuri  | http://localhost:8025 (Mailpit)     |
 
 Comenzi de la rădăcină: `pnpm dev | build | test | lint | format | e2e`.
 
@@ -215,7 +221,8 @@ Fără Node instalat, doar Docker: imaginile se construiesc din `Dockerfile` și
 Redis și Mailpit.
 
 ```powershell
-pnpm stack:up      # docker compose ... --profile app up -d --build --wait
+pnpm stack:up      # verifică Docker, construiește imaginile, pornește tot (+ Ollama și modelele)
+pnpm stack:down    # oprește
 ```
 
 | Ce      | URL                              |
@@ -268,5 +275,6 @@ Dockerfile    imaginile api, worker, web
 
 Aplicația e pentru uz personal, cu un singur cont. Secretele stau doar în variabile de mediu
 (`.env` și `secrets.env` nu sunt comise), CV-urile rămân pe discul tău sau al serverului tău, iar
-alertele merg doar la adresa contului. Criptarea CV-urilor și ștergerea contului cu toate datele
-sunt planificate.
+alertele merg doar la adresa contului. Fișierele CV sunt criptate pe disc (AES-256-GCM, cheia în
+`UPLOADS_KEY`). Din **Setări → Datele tale** îți exporți toate datele (JSON) sau îți ștergi contul cu
+tot ce ține de el: CV-uri și fișierele lor, scoruri, tracker, căutări salvate, planuri.

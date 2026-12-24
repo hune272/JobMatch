@@ -16,6 +16,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Queue } from 'bullmq';
 import { HydratedDocument, Model } from 'mongoose';
 import {
+  INGEST_ALL_JOB,
   JOBS_QUEUE,
   RUNNABLE_SOURCES,
   SOURCE_META,
@@ -114,7 +115,16 @@ export class SourcesService {
     );
   }
 
+  /** One source, or "all" (every enabled source, as the 6-hour schedule does). */
   async run(name: string): Promise<{ queued: true }> {
+    if (name === 'all') {
+      await this.queue.add(
+        INGEST_ALL_JOB,
+        { trigger: 'manual' },
+        { removeOnComplete: 50, removeOnFail: 50 },
+      );
+      return { queued: true };
+    }
     if (!isRunnable(name)) throw new NotFoundException(`Sursă necunoscută: ${name}`);
     await this.queue.add(
       SOURCE_RUN_JOB,

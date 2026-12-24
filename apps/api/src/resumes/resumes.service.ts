@@ -26,6 +26,7 @@ import {
   type ResumeStatusResponse,
 } from '@jobmatch/shared';
 import { Resume, ResumeDocument } from './resume.schema';
+import { encryptFile, uploadKey } from './file-crypto';
 import { extractText, sniffKind } from './text-extractor';
 
 export interface UploadedCv {
@@ -88,9 +89,11 @@ export class ResumesService {
     }
     const rawText = await extractText(file.buffer, kind);
 
-    const fileKey = join(userId, `${randomUUID()}.${kind}`);
+    // Encrypted at rest (see file-crypto.ts).
+    const fileKey = join(userId, `${randomUUID()}.${kind}.enc`);
     await mkdir(join(this.uploadsDir, userId), { recursive: true });
-    await writeFile(join(this.uploadsDir, fileKey), file.buffer);
+    const key = uploadKey(this.cfg.get('UPLOADS_KEY'), this.cfg.get('JWT_ACCESS_SECRET'));
+    await writeFile(join(this.uploadsDir, fileKey), encryptFile(file.buffer, key));
 
     const last = await this.resumes
       .findOne({ userId: new Types.ObjectId(userId) })
