@@ -112,9 +112,21 @@ Rezumatul este în [README](../README.md). Deciziile tehnice sunt în [decisions
 - Imaginile se publică doar la un tag `v*`; deploy-ul pe server îl face omul, după ghidul din
   `infra/k8s/README.md` (fără deploy automat din CI).
 
+## Abateri față de specificație la completarea fazei 1
+
+- Ștergerea contului cere parola (în body) și scrierea cuvântului „ȘTERGE” în interfață. Răspunsul
+  la o parolă greșită e 403, nu 401, ca să nu declanșeze reîmprospătarea tokenului și delogarea.
+- Joburile colectate rămân după ștergerea contului: sunt anunțuri publice, nu date personale. Se
+  șterge doar legătura cu contul (`importedBy`, `followedBy`).
+- Exportul e un singur JSON, fără fișierele CV originale. Textul extras din ele e inclus.
+- Cheia de criptare a CV-urilor, dacă `UPLOADS_KEY` lipsește, e derivată din
+  `JWT_ACCESS_SECRET`, ca instalările existente să meargă fără pași noi.
+- Salariul minim și tehnologiile de evitat nu elimină joburi din listă. Ele plafonează scorul la 60
+  (blocker explicat), ca să vezi totuși jobul.
+- Comparația de salariu se face doar pentru salarii în RON pe lună. Alte monede nu se convertesc.
+
 ## Încă lipsesc (planificate)
 
-- Loguri structurate (Pino) și metrici – acum loggerul implicit Nest.
-- `DELETE /me` (ștergerea contului și a datelor, GDPR) și export date.
-- CV-uri criptate pe disc.
+- Metrici (Prometheus); acum avem loguri Pino, `/health` și `sourceRuns`.
 - Backup automat al bazei de date în cluster (acum: `mongodump` manual, vezi ghidul).
+- Adzuna și ESCO (opționale în spec).
