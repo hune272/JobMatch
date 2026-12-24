@@ -1,0 +1,12 @@
+# NVIDIA GPU for Ollama (Docker Desktop with WSL 2 and a recent NVIDIA driver). Added
+# automatically by scripts/dev.ps1 when nvidia-smi finds a GPU; by hand:
+#   docker compose -f infra/docker/docker-compose.yml -f infra/docker/docker-compose.gpu.yml --profile ollama up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

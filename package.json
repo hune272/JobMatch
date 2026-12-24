@@ -13,8 +13,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "e2e": "pnpm --filter @jobmatch/e2e e2e",
-    "stack:up": "docker compose -f infra/docker/docker-compose.yml --profile app up -d --build --wait",
-    "stack:down": "docker compose -f infra/docker/docker-compose.yml --profile app down"
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:down": "node scripts/stack.mjs down"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
