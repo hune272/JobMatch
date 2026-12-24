@@ -102,6 +102,14 @@ export function CompaniesSettings({ api }: { api: JobsApi }) {
           {error}
         </p>
       )}
+      {companies.isLoading && (
+        <p className="text-sm text-muted-foreground">Se încarcă companiile…</p>
+      )}
+      {companies.isError && (
+        <p role="alert" className="text-sm text-red-600">
+          Nu am putut încărca companiile: {(companies.error as Error).message}
+        </p>
+      )}
       {companies.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           Nu urmărești încă nicio companie. Aplicația caută singură ATS-ul (Greenhouse, Lever,
