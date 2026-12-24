@@ -21,6 +21,7 @@ import {
 } from '@jobmatch/shared';
 import { AuthModule } from '../src/auth/auth.module';
 import { ResumesModule } from '../src/resumes/resumes.module';
+import { decryptFile, uploadKey } from '../src/resumes/file-crypto';
 import { User } from '../src/users/user.schema';
 import { Resume } from '../src/resumes/resume.schema';
 import { Match } from '../src/matches/match.schema';
@@ -143,9 +144,14 @@ describe('resumes (e2e)', () => {
     );
     const stored = resumes.docs[0];
     expect(String(stored.rawText)).toContain('NestJS');
-    expect((await readFile(join(uploads, String(stored.fileKey)))).subarray(0, 5).toString()).toBe(
-      '%PDF-',
-    );
+    // Stored encrypted; decrypts back to the PDF.
+    const onDisk = await readFile(join(uploads, String(stored.fileKey)));
+    expect(onDisk.subarray(0, 6).toString()).toBe('JMENC1');
+    expect(
+      decryptFile(onDisk, uploadKey(undefined, process.env.JWT_ACCESS_SECRET ?? 'test-access'))
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
 
     // Not parsed yet: cannot be confirmed or edited.
     await api().post(`/resumes/${resume.id}/confirm`).expect(409);
