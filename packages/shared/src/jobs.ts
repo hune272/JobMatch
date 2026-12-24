@@ -186,6 +186,8 @@ export const JobListQuerySchema = z.object({
     .refine((s) => !Number.isNaN(Date.parse(s)), 'Dată invalidă')
     .optional(),
   includeExpired: boolParam.optional(),
+  /** Only jobs that show a salary whose top is at least this much (same currency as posted). */
+  minSalary: z.coerce.number().int().min(0).max(1_000_000).optional(),
   /** Only jobs scored at least this much (0–100). */
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   sort: z.enum(['date', 'company', 'score']).default('date'),

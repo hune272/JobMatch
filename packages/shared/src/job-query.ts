@@ -33,6 +33,13 @@ export function buildJobQuery(q: JobListQuery) {
   if (q.source) filter.source = q.source;
   if (q.company) filter.company = looseRegExp(q.company);
   if (q.postedAfter) filter.postedAt = { $gte: new Date(q.postedAfter) };
+  // 'salariu dacă există': jobs without numbers are left out once a minimum is asked for.
+  if (q.minSalary !== undefined) {
+    filter.$or = [
+      { 'salary.max': { $gte: q.minSalary } },
+      { 'salary.max': { $exists: false }, 'salary.min': { $gte: q.minSalary } },
+    ];
+  }
 
   const sort: Record<string, 1 | -1> =
     q.sort === 'company'

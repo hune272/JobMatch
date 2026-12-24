@@ -11,6 +11,7 @@ import {
   templateExplanation,
   type MatchJob,
   type MatchProfile,
+  salaryBelowMinimum,
 } from '../src';
 
 const NOW = new Date('2026-12-20T12:00:00Z');
@@ -85,6 +86,31 @@ describe('computeMatch', () => {
     expect(m.capped).toBe(true);
     expect(m.score).toBe(BLOCKER_CAP);
     expect(m.breakdown.language).toBe(0.5);
+  });
+
+  it('caps the score when a required technology is one you chose to avoid', () => {
+    const j = job({
+      requirements: { must: ['TypeScript', 'React'], nice: [], languages: [], source: 'llm' },
+    });
+    const avoider = {
+      ...profile,
+      preferences: { ...profile.preferences, excludeSkills: ['react.js'] },
+    };
+    const m = computeMatch(avoider, j, { now: NOW });
+    expect(m.blockers).toEqual(['Cere React, pe care ai ales să le eviți']);
+    expect(m.score).toBeLessThanOrEqual(BLOCKER_CAP);
+    expect(computeMatch(profile, j, { now: NOW }).blockers).toEqual([]);
+  });
+
+  it('caps the score when the posted pay (RON per month) is below your minimum', () => {
+    const rich = { ...profile, preferences: { ...profile.preferences, minSalary: 6000 } };
+    const low = job({ salary: { min: 4000, max: 5000, currency: 'RON', period: 'month' } });
+    expect(computeMatch(rich, low, { now: NOW }).blockers).toEqual([
+      'Salariul afișat (până la 5000 RON/lună) e sub minimul tău',
+    ]);
+    const eur = job({ salary: { max: 3000, currency: 'EUR', period: 'month' } });
+    expect(computeMatch(rich, eur, { now: NOW }).blockers).toEqual([]);
+    expect(salaryBelowMinimum({ max: 9000, currency: 'lei' }, 6000)).toBeUndefined();
   });
 
   it('caps the score when the required years are far above yours', () => {

@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import type { MatchBreakdown, PartialSkill } from './match-schema';
 import type { Experience, Language, ParsedSkill, Preferences } from './resume';
-import type { JobLocation, JobRequirements, JobSeniority } from './jobs';
+import type { JobLocation, JobRequirements, JobSeniority, Salary } from './jobs';
 import { flatText } from './job-text';
+import { SkillNormalizer } from './skills/normalize';
+
+const normalizer = new SkillNormalizer();
 
 // ---------------------------------------------------------------------------------------------
 // Configuration
@@ -182,6 +185,7 @@ export interface MatchJob {
   requirements?: JobRequirements;
   /** Canonical skills found in the text (used when there are no LLM requirements). */
   skills: string[];
+  salary?: Salary;
   embedding?: number[];
 }
 
@@ -278,6 +282,19 @@ function locationScore(location: JobLocation, prefs: Preferences): number {
 }
 
 /**
+ * The posted top of the range, when it is in RON per month and below your minimum (net). Postings
+ * usually give gross pay, so a gross maximum under your net minimum is surely too low; other
+ * currencies or periods are not compared.
+ */
+export function salaryBelowMinimum(salary: Salary | undefined, min: number | undefined) {
+  if (!min || !salary) return undefined;
+  if (!/^(ron|lei)$/i.test(salary.currency?.trim() ?? '')) return undefined;
+  if (salary.period && !/month|lun|monthly/i.test(salary.period)) return undefined;
+  const top = salary.max ?? salary.min;
+  return top !== undefined && top < min ? top : undefined;
+}
+
+/**
  * Score 0–100 = 100 · Σ weight · part. Parts are 0–1:
  * must / nice (share of required skills you have, partial credit for close ones), semantic
  * (profile ↔ job embedding), level, location and language. A missing blocking requirement
@@ -327,6 +344,18 @@ export function computeMatch(
       `Cere minim ${req.minYears} ${req.minYears === 1 ? 'an' : 'ani'} de experiență (ai ~${years})`,
     );
   }
+
+  // Technologies you chose to avoid (Preferences.excludeSkills): a required one caps the score.
+  const avoid = new Set(
+    (profile.preferences.excludeSkills ?? []).map((x) =>
+      normalizer.match(x).canonical.toLowerCase(),
+    ),
+  );
+  const avoided = must.filter((x) => avoid.has(x.toLowerCase()));
+  if (avoided.length) blockers.push(`Cere ${avoided.join(', ')}, pe care ai ales să le eviți`);
+
+  const below = salaryBelowMinimum(job.salary, profile.preferences.minSalary);
+  if (below) blockers.push(`Salariul afișat (până la ${below} RON/lună) e sub minimul tău`);
 
   const breakdown: MatchBreakdown = {
     must: round2(mustScore),
