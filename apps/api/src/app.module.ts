@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { BullModule } from '@nestjs/bullmq';
 import { HealthController } from './health.controller';
 import { UsersModule } from './users/users.module';
+import { AccountModule } from './users/account.module';
 import { AuthModule } from './auth/auth.module';
 import { ResumesModule } from './resumes/resumes.module';
 import { SkillsModule } from './skills/skills.module';
@@ -36,6 +37,7 @@ import { SavedSearchesModule } from './saved-searches/saved-searches';
       }),
     }),
     UsersModule,
+    AccountModule,
     AuthModule,
     SkillsModule,
     ResumesModule,

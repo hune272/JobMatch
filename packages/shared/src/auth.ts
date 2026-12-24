@@ -25,3 +25,26 @@ export const MeSchema = z.object({
   createdAt: z.string(),
 });
 export type Me = z.infer<typeof MeSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Your data (GDPR): export and account deletion
+
+/** DELETE /me: the password again, so a stolen session alone cannot wipe the account. */
+export const DeleteAccountSchema = z.object({ password: z.string().min(1).max(200) }).strict();
+export type DeleteAccount = z.infer<typeof DeleteAccountSchema>;
+
+/** What DELETE /me removed, per collection (and the uploaded CV files). */
+export const DeleteAccountResponseSchema = z.object({
+  deleted: z.record(z.string(), z.number().int()),
+  files: z.number().int(),
+});
+export type DeleteAccountResponse = z.infer<typeof DeleteAccountResponseSchema>;
+
+/** Collections with the account's own data, as they appear in GET /me/export. */
+export const USER_DATA_COLLECTIONS = [
+  'resumes',
+  'matches',
+  'applications',
+  'savedSearches',
+  'learning',
+] as const;
