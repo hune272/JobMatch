@@ -15,10 +15,12 @@ import { MatchesModule } from './matches/matches.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { SavedSearchesModule } from './saved-searches/saved-searches';
+import { PinoLoggerModule } from './logger';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../../.env', '.env'] }),
+    PinoLoggerModule,
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (cfg: ConfigService) => ({

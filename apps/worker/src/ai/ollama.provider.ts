@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Agent, fetch } from 'undici';
 import type { AiProvider, GenerateJsonRequest } from './ai-provider';
 import { readChatStream } from './ndjson';
+import { OLLAMA_RETRY_DELAYS, isTransientOllamaError } from './ollama-retry';
 
 const TWENTY_MINUTES = 20 * 60 * 1000;
 
@@ -15,13 +16,33 @@ const slowAgent = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
 @Injectable()
 export class OllamaProvider implements AiProvider {
+  private readonly log = new Logger(OllamaProvider.name);
   constructor(private readonly cfg: ConfigService) {}
 
   private get url() {
     return this.cfg.get<string>('OLLAMA_URL', 'http://127.0.0.1:11434').replace(/\/$/, '');
   }
 
-  private async send(path: string, body: object) {
+  private async send(
+    path: string,
+    body: object,
+    delays = OLLAMA_RETRY_DELAYS,
+  ): Promise<Awaited<ReturnType<typeof fetch>>> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.sendOnce(path, body);
+      } catch (err) {
+        const wait = delays[attempt];
+        if (wait === undefined || !isTransientOllamaError((err as Error).message ?? '')) throw err;
+        this.log.warn(
+          `Ollama ${path} failed (${(err as Error).message.slice(0, 120)}), retrying in ${wait / 1000}s`,
+        );
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }
+  }
+
+  private async sendOnce(path: string, body: object) {
     const res = await fetch(`${this.url}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

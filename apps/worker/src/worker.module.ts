@@ -40,6 +40,7 @@ import {
 import { AdviceService } from './advice/advice.service';
 import { SavedSearchView, SavedSearchViewSchema } from './alerts/alerts.model';
 import { AlertsProcessor, AlertsService } from './alerts/alerts.service';
+import { PinoLoggerModule } from './logger';
 
 const redisConnection = (cfg: ConfigService) => ({
   host: cfg.get<string>('REDIS_HOST', '127.0.0.1'),
@@ -49,6 +50,7 @@ const redisConnection = (cfg: ConfigService) => ({
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../../.env', '.env'] }),
+    PinoLoggerModule,
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (cfg: ConfigService) => ({
